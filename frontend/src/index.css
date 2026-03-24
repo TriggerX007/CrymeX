@@ -1,0 +1,202 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body {
+    background: #000000 !important;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    @apply font-sans m-0 p-0 text-text overflow-x-hidden min-h-screen bg-navy;
+  }
+  
+  /* Custom sleek scrollbar for the entire app */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: rgba(5, 11, 21, 0.8);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(0, 229, 200, 0.25);
+    border-radius: 10px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(0, 229, 200, 0.6);
+  }
+}
+
+@layer components {
+  /* Dynamic Background */
+  .bg-image {
+    position: fixed; inset: 0; z-index: 0;
+    background: url('/bg_logo.png') center center / cover no-repeat;
+    background-color: #0d1a3a;
+  }
+  
+  .bg-image::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: rgba(8,15,40,0.78);
+  }
+
+  /* Glow Animation */
+  .bg-glow {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background:
+      radial-gradient(ellipse 60% 40% at 50% 40%, rgba(212,175,55,0.1) 0%, transparent 65%),
+      radial-gradient(ellipse 50% 50% at 20% 80%, rgba(0,229,200,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 80% 20%, rgba(212,175,55,0.07) 0%, transparent 60%);
+    animation: glowPulse 8s ease-in-out infinite alternate;
+  }
+
+  @keyframes glowPulse {
+    0%   { opacity: 0.7; transform: scale(1); }
+    100% { opacity: 1;   transform: scale(1.05); }
+  }
+
+  /* Liquid Glass Base */
+  .liquid-glass {
+    position: relative;
+    background: rgba(255,255,255,0.07);
+    backdrop-filter: blur(32px) saturate(180%);
+    -webkit-backdrop-filter: blur(32px) saturate(180%);
+    border: 1px solid rgba(255,255,255,0.18);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 8px 40px rgba(0,0,0,0.35);
+    border-radius: 24px;
+    overflow: hidden;
+  }
+
+  .liquid-glass::before {
+    content: '';
+    position: absolute; top: 0; left: 15%; right: 15%; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent);
+    z-index: 2;
+  }
+
+  /* Slide Up animation (Framer motion will handle most, but useful as fallback) */
+  @keyframes slideUpBlur {
+    from { opacity: 0; transform: translateY(28px); filter: blur(4px); }
+    to   { opacity: 1; transform: translateY(0);    filter: blur(0); }
+  }
+
+  .live-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #00e5c8; box-shadow: 0 0 8px #00e5c8;
+    animation: blink 1.8s ease-in-out infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  @keyframes scanline {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100vh); }
+  }
+  .animate-scanline {
+    animation: scanline 8s linear infinite;
+  }
+}
+
+/* Leaflet Overrides */
+.leaflet-popup-content-wrapper, .leaflet-popup-tip {
+  background: rgba(5,20,18,0.75) !important;
+  backdrop-filter: blur(24px) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  border:1px solid rgba(255,255,255,0.15) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 8px 32px rgba(0,0,0,0.5) !important;
+}
+.leaflet-popup-content-wrapper { border-radius: 16px !important; }
+.leaflet-popup-content { font-family: 'DM Sans', sans-serif; font-size: 13px; color: #fff; }
+.leaflet-control-attribution {
+  background: rgba(0,0,0,0.5) !important;
+  color: rgba(255,255,255,0.5) !important;
+}
+.leaflet-control-attribution a { color: #00e5c8 !important; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.8); }
+}
+
+.animate-pulse-custom {
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+/* ── Targeting Corner Brackets ── */
+.corner-brackets {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.corner {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-style: solid;
+  border-color: transparent;
+  transition: all 0.3s ease;
+}
+
+.corner.top-left    { top: 6px;    left: 6px;   border-width: 2px 0 0 2px; border-radius: 2px 0 0 0; }
+.corner.top-right   { top: 6px;    right: 6px;  border-width: 2px 2px 0 0; border-radius: 0 2px 0 0; }
+.corner.bottom-left { bottom: 6px; left: 6px;   border-width: 0 0 2px 2px; border-radius: 0 0 0 2px; }
+.corner.bottom-right{ bottom: 6px; right: 6px;  border-width: 0 2px 2px 0; border-radius: 0 0 2px 0; }
+
+.corner.red   { border-color: #ff3b3b; }
+.corner.teal  { border-color: #00e5c8; }
+
+/* Broadcast pulse on icon */
+@keyframes broadcastPulse {
+  0%, 100% { 
+    filter: drop-shadow(0 0 4px rgba(255,59,59,0.7));
+    opacity: 1;
+  }
+  50% { 
+    filter: drop-shadow(0 0 10px rgba(255,59,59,0.3));
+    opacity: 0.6;
+  }
+}
+
+.broadcast-icon-pulse {
+  animation: broadcastPulse 1s ease-in-out infinite;
+}
+
+/* ── HUD Scramble & Glitch Animations ── */
+@keyframes glitchClip1 {
+  0%   { clip-path: inset(20% 0 60% 0); transform: translate(-2px, 0); }
+  20%  { clip-path: inset(60% 0 10% 0); transform: translate(2px, 0); }
+  40%  { clip-path: inset(40% 0 40% 0); transform: translate(-1px, 0); }
+  60%  { clip-path: inset(80% 0 5%  0); transform: translate(1px,  0); }
+  80%  { clip-path: inset(10% 0 70% 0); transform: translate(-2px, 0); }
+  100% { clip-path: inset(50% 0 30% 0); transform: translate(0,    0); }
+}
+
+@keyframes glitchClip2 {
+  0%   { clip-path: inset(50% 0 30% 0); transform: translate(2px,  0); }
+  20%  { clip-path: inset(10% 0 70% 0); transform: translate(-2px, 0); }
+  40%  { clip-path: inset(80% 0 5%  0); transform: translate(1px,  0); }
+  60%  { clip-path: inset(40% 0 40% 0); transform: translate(-1px, 0); }
+  80%  { clip-path: inset(60% 0 10% 0); transform: translate(2px,  0); }
+  100% { clip-path: inset(20% 0 60% 0); transform: translate(0,    0); }
+}
+@keyframes crimePulse {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(3); opacity: 0; }
+}
+.crime-pulse-ring {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid #ff5c7a;
+  animation: crimePulse 2s ease-out infinite;
+  position: absolute;
+  top: -7px;
+  left: -7px;
+}

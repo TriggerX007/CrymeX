@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>G.C.A.S | Crime Verification</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-color: #050b15;
+            --neon-blue: #00e6ff;
+            --neon-red: #ff3b3b;
+            --glass-bg: rgba(5, 11, 21, 0.85);
+            --glass-border: rgba(0, 230, 255, 0.2);
+            --text-main: #e0faff;
+            --text-dim: #5c7080;
+            --sidebar-width-collapsed: 70px;
+            --sidebar-width-expanded: 220px;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Rajdhani', sans-serif;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        /* --- SIDEBAR --- */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: var(--sidebar-width-collapsed);
+            background: var(--glass-bg);
+            backdrop-filter: blur(15px);
+            border-right: 1px solid var(--glass-border);
+            transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sidebar:hover {
+            width: var(--sidebar-width-expanded);
+        }
+
+        .sidebar-header {
+            height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 1px solid var(--glass-border);
+            margin-bottom: 20px;
+        }
+
+        .logo-icon {
+            font-size: 1.8rem;
+            color: var(--neon-blue);
+            min-width: 70px;
+            text-align: center;
+        }
+
+        .logo-text {
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: #fff;
+            opacity: 0;
+            white-space: nowrap;
+            transition: opacity 0.2s;
+            transform: translateX(-10px);
+        }
+
+        .sidebar:hover .logo-text {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .nav-links {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 0;
+        }
+
+        .nav-item { position: relative; }
+
+        .nav-link {
+            display: flex;
+            align-items: center;
+            height: 50px;
+            text-decoration: none;
+            color: var(--text-dim);
+            transition: all 0.3s;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            color: var(--neon-blue);
+            background: rgba(0, 230, 255, 0.05);
+        }
+
+        .nav-icon {
+            min-width: 70px;
+            text-align: center;
+            font-size: 1.2rem;
+        }
+
+        .nav-text {
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.2s;
+            transform: translateX(-10px);
+            font-weight: 500;
+        }
+
+        .sidebar:hover .nav-text {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .sidebar-footer {
+            margin-top: auto;
+            border-top: 1px solid var(--glass-border);
+            padding-bottom: 20px;
+        }
+
+        /* --- MAIN CONTENT --- */
+        .main-content {
+            margin-left: 70px;
+            padding: 30px;
+        }
+
+        h2 {
+            color: var(--neon-blue);
+            letter-spacing: 2px;
+            font-weight: 300;
+            margin-bottom: 30px;
+            text-transform: uppercase;
+        }
+
+        /* Table Styling */
+        .table-container {
+            background: rgba(5, 11, 21, 0.6);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 0 20px rgba(0, 230, 255, 0.05);
+        }
+
+        .table {
+            color: var(--text-main);
+            margin-bottom: 0;
+        }
+
+        .table thead th {
+            background-color: transparent;
+            border-bottom: 1px solid var(--glass-border);
+            color: var(--text-dim);
+            font-weight: 500;
+            letter-spacing: 1px;
+            padding: 15px;
+        }
+
+        .table tbody td {
+            background-color: transparent;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            vertical-align: middle;
+        }
+
+        .table-hover tbody tr:hover td {
+            background-color: rgba(0, 230, 255, 0.05);
+            color: #fff;
+        }
+
+        /* Badges */
+        .badge {
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+            padding: 8px 12px;
+            border-radius: 4px;
+        }
+
+        .bg-verified {
+            background: rgba(0, 255, 157, 0.15);
+            color: #00ff9d;
+            border: 1px solid #00ff9d;
+        }
+
+        .bg-rejected {
+            background: rgba(255, 59, 59, 0.15);
+            color: #ff3b3b;
+            border: 1px solid #ff3b3b;
+        }
+
+        .bg-pending {
+            background: rgba(255, 157, 0, 0.15);
+            color: #ff9d00;
+            border: 1px solid #ff9d00;
+        }
+
+        /* Buttons */
+        .btn-action {
+            padding: 5px 15px;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-radius: 4px;
+            transition: all 0.3s;
+            text-decoration: none;
+            display: inline-block;
+            margin-right: 5px;
+        }
+
+        .btn-verify {
+            background: transparent;
+            border: 1px solid #00ff9d;
+            color: #00ff9d;
+        }
+        .btn-verify:hover {
+            background: #00ff9d;
+            color: #000;
+            box-shadow: 0 0 10px #00ff9d;
+        }
+
+        .btn-reject {
+            background: transparent;
+            border: 1px solid #ff3b3b;
+            color: #ff3b3b;
+        }
+        .btn-reject:hover {
+            background: #ff3b3b;
+            color: #fff;
+            box-shadow: 0 0 10px #ff3b3b;
+        }
+
+    </style>
+
+    <!-- PWA Setup -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0d1117">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="/static/icon-192.png">
+
+  
+    <!-- Mobile Responsive Additions -->
+    <style>
+    @media (max-width: 768px) {
+        .sidebar { display: none !important; }
+        .content-overlay, .heatmap-layout, .analytics-layout, .reports-layout, .forecast-layout, .safe-zones-layout { 
+            padding-bottom: 90px !important; margin-left: 0 !important; width: 100% !important; flex-direction: column !important; height: auto !important; position: static !important;
+        }
+        .main-content { margin-left: 0 !important; width: 100% !important; padding-bottom: 90px !important; position: static !important; }
+        .glass-panel, .analytics-card, .chart-container, .table-container, .grid-container, .metrics-grid { 
+            grid-template-columns: 1fr !important; 
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        #heatmap, #world-map, #map, #crimeMap, #crimeHeatMap, .heatmap-map-container, .forecast-map-container, .safe-zones-map-container, #forecastMap, #safeZonesMap { height: 400px !important; min-height: 400px !important; width: 100% !important; }
+        .heatmap-side-panel, .forecast-side-panel, .safe-zones-side-panel { width: 100% !important; }
+        input, select, textarea, button { font-size: 16px !important; }
+        body { overflow-y: auto !important; height: auto !important; }
+    }
+
+    .gov-bottom-nav { display: none; }
+    @media (max-width: 768px) {
+        .gov-bottom-nav {
+            display: flex; position: fixed; bottom: 0; left: 0; right: 0; height: 76px;
+            background: rgba(5,11,21,0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(0,230,255,0.2); z-index: 9999;
+            justify-content: space-around; align-items: center; padding: 0 10px 10px;
+        }
+        .gov-bottom-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: rgba(255,255,255,0.5); text-decoration: none; font-size: 10px; transition: 0.3s; width: 20%; }
+        .gov-bottom-nav a.active { color: #00e6ff; text-shadow: 0 0 10px rgba(0,230,255,0.5); }
+        .gov-bottom-nav i { font-size: 20px; }
+    }
+    </style>
+
+</head>
+<body>
+
+    <!-- Sidebar -->
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-icon"><i class="fas fa-shield-alt"></i></div>
+            <span class="logo-text">GCAS CORE</span>
+        </div>
+
+        <ul class="nav-links">
+            <li class="nav-item">
+                <a href="{{ url_for('gov_portal') }}" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-home"></i></div>
+                    <span class="nav-text">Home</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('gov_portal', section='dashboard') }}" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-chart-line"></i></div>
+                    <span class="nav-text">Dashboard</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('gov_heatmap') }}" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-map-marked-alt"></i></div>
+                    <span class="nav-text">Heatmap</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('gov_forecast') if url_for else '#' }}" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-satellite-dish"></i></div>
+                    <span class="nav-text">Forecast</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="#" class="nav-link active">
+                    <div class="nav-icon"><i class="fas fa-file-contract"></i></div>
+                    <span class="nav-text">Crime Reports</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('gov_analytics') if url_for else '/analytics_engine' }}" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-brain"></i></div>
+                    <span class="nav-text">Analytics Engine</span>
+                </a>
+            </li>
+        </ul>
+
+        <ul class="nav-links sidebar-footer">
+            <li class="nav-item">
+                <a href="{{ url_for('logout') }}" class="nav-link" style="color: var(--neon-red);">
+                    <div class="nav-icon"><i class="fas fa-power-off"></i></div>
+                    <span class="nav-text">System Logout</span>
+                </a>
+            </li>
+        </ul>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <h2>Crime Verification Console</h2>
+
+        <div class="table-container">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>TYPE</th>
+                        <th>SEVERITY</th>
+                        <th>LOCATION (Lat, Lng)</th>
+                        <th>TIMESTAMP</th>
+                        <th>STATUS</th>
+                        <th>ACTIONS</th>
+                    </tr>
+                </thead>
+                <tbody id="reportsTableBody">
+                    {% for report in reports %}
+                    <tr>
+                        <td>#{{ report['id'] }}</td>
+                        <td style="color: var(--neon-blue);">{{ report['crime_type'] }}</td>
+                        <td>
+                            <span class="badge" style="border: 1px solid var(--text-dim); color: var(--text-dim);">
+                                LVL {{ report['severity'] }}
+                            </span>
+                        </td>
+                        <td>{{ report['latitude'] }}, {{ report['longitude'] }}</td>
+                        <td>{{ report['timestamp'] }}</td>
+                        <td>
+                            {% if report['status'] == 'Pending' %}
+                                <span class="badge bg-pending">PENDING</span>
+                            {% elif report['status'] == 'Verified' %}
+                                <span class="badge bg-verified">VERIFIED</span>
+                            {% elif report['status'] == 'Rejected' %}
+                                <span class="badge bg-rejected">REJECTED</span>
+                            {% else %}
+                                <span class="badge bg-secondary">{{ report['status'] }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if report['status'] == 'Pending' %}
+                                <a href="{{ url_for('verify_report', id=report['id']) }}" class="btn-action btn-verify">
+                                    <i class="fas fa-check"></i> Verify
+                                </a>
+                                <a href="{{ url_for('reject_report', id=report['id']) }}" class="btn-action btn-reject">
+                                    <i class="fas fa-times"></i> Reject
+                                </a>
+                            {% else %}
+                                <span class="text-muted" style="font-size: 0.8rem;">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Auto-refresh Script -->
+    <script>
+        setTimeout(function() {
+            window.location.reload(1);
+        }, 10000); // Refresh every 10 seconds
+    </script>
+
+
+    <!-- PWA Service Worker -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+          navigator.serviceWorker.register('/sw.js').then(function(registration) {
+            console.log('ServiceWorker registration successful with scope: ', registration.scope);
+          }, function(err) {
+            console.log('ServiceWorker registration failed: ', err);
+          });
+        });
+      }
+    </script>
+
+  
+  <!-- Government Mobile Bottom Nav -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <nav class="gov-bottom-nav">
+      <a href="{{ url_for('gov_portal') }}" class="{% if request.endpoint == 'gov_portal' %}active{% endif %}">
+          <i class="fa-solid fa-desktop"></i><span>Dashboard</span>
+      </a>
+      <a href="{{ url_for('gov_heatmap') }}" class="{% if request.endpoint == 'gov_heatmap' %}active{% endif %}">
+          <i class="fa-solid fa-map"></i><span>Heatmap</span>
+      </a>
+      <a href="{{ url_for('gov_reports') }}" class="{% if request.endpoint == 'gov_reports' %}active{% endif %}">
+          <i class="fa-solid fa-folder-open"></i><span>Reports</span>
+      </a>
+      <a href="{{ url_for('gov_forecast') }}" class="{% if request.endpoint == 'gov_forecast' %}active{% endif %}">
+          <i class="fa-solid fa-chart-line"></i><span>Forecast</span>
+      </a>
+      <a href="{{ url_for('gov_analytics') }}" class="{% if request.endpoint == 'gov_analytics' %}active{% endif %}">
+          <i class="fa-solid fa-chart-pie"></i><span>Analytics</span>
+      </a>
+  </nav>
+
+</body>
+</html>

@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Government Crime Forecast | Crime Pattern Forecasting</title>
+
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+    <!-- Custom Dark Theme (project-wide) -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-theme.css') }}" />
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+      :root {
+          --bg-color: #050b15;
+          --neon-blue: #00e6ff;
+          --neon-red: #ff3b3b;
+          --glass-bg: rgba(5, 11, 21, 0.65);
+          --glass-border: rgba(0, 230, 255, 0.2);
+          --text-main: #e0faff;
+          --text-dim: #5c7080;
+          --sidebar-width-collapsed: 70px;
+          --sidebar-width-expanded: 220px;
+      }
+      body.forecast-page {
+        background: radial-gradient(ellipse at top, #0d1117 0%, #010409 100%);
+        min-height: 100vh;
+        font-family: "Segoe UI", system-ui, sans-serif;
+        color: #e6edf3;
+        overflow-x: hidden;
+      }
+
+      /* Sidebar */
+      .sidebar {
+          position: fixed;
+          left: 0;
+          top: 0;
+          height: 100%;
+          width: var(--sidebar-width-collapsed);
+          background: var(--glass-bg);
+          backdrop-filter: blur(15px);
+          border-right: 1px solid var(--glass-border);
+          transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+          z-index: 2000;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          box-shadow: 5px 0 30px rgba(0,0,0,0.5);
+      }
+      .sidebar:hover {
+          width: var(--sidebar-width-expanded);
+      }
+      .sidebar-header {
+          height: 70px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border-bottom: 1px solid var(--glass-border);
+          margin-bottom: 20px;
+      }
+      .logo-icon {
+          font-size: 1.8rem;
+          color: var(--neon-blue);
+          min-width: 70px;
+          text-align: center;
+      }
+      .logo-text {
+          font-size: 1.2rem;
+          font-weight: 700;
+          letter-spacing: 2px;
+          color: #fff;
+          opacity: 0;
+          white-space: nowrap;
+          transition: opacity 0.2s;
+          transform: translateX(-10px);
+          font-family: 'Rajdhani', sans-serif;
+      }
+      .sidebar:hover .logo-text {
+          opacity: 1;
+          transform: translateX(0);
+          transition-delay: 0.1s;
+      }
+      .nav-links {
+          list-style: none;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          padding: 0;
+      }
+      .nav-item {
+          position: relative;
+      }
+      .nav-link {
+          display: flex;
+          align-items: center;
+          height: 50px;
+          text-decoration: none;
+          color: var(--text-dim);
+          transition: all 0.3s;
+          position: relative;
+          font-family: 'Rajdhani', sans-serif;
+          font-size: 1.1rem;
+      }
+      .nav-link:hover {
+          color: var(--neon-blue);
+          background: rgba(0, 230, 255, 0.05);
+      }
+      .nav-link.active {
+          color: var(--text-main);
+          background: rgba(0, 230, 255, 0.1);
+          border-right: 3px solid var(--neon-blue);
+      }
+      .nav-icon {
+          min-width: 70px;
+          text-align: center;
+          font-size: 1.2rem;
+      }
+      .nav-text {
+          white-space: nowrap;
+          opacity: 0;
+          transition: opacity 0.2s;
+          transform: translateX(-10px);
+          font-weight: 500;
+      }
+      .sidebar:hover .nav-text {
+          opacity: 1;
+          transform: translateX(0);
+          transition-delay: 0.1s;
+      }
+      .sidebar-footer {
+          margin-top: auto;
+          border-top: 1px solid var(--glass-border);
+          padding-bottom: 20px;
+      }
+
+      /* Main Layout */
+      .forecast-layout {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        margin-left: 70px;
+      }
+      .top-summary-bar {
+        background: rgba(22, 27, 34, 0.98);
+        border-bottom: 1px solid rgba(48, 54, 61, 0.8);
+        padding: 1rem 1.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .top-summary-bar h4 {
+        margin: 0;
+        font-family: 'Rajdhani', sans-serif;
+        color: var(--neon-blue);
+        font-weight: 700;
+      }
+      .summary-stats {
+        display: flex;
+        gap: 20px;
+        font-size: 1.1rem;
+        font-weight: 600;
+      }
+      .summary-stats span.high-risk {
+        color: var(--neon-red);
+      }
+      
+      .content-wrapper {
+        display: flex;
+        flex: 1;
+        overflow: hidden;
+      }
+
+      .map-container {
+        flex: 1;
+        position: relative;
+        background: #0d1117;
+      }
+      #forecastMap {
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+      }
+
+      .hotspot-sidebar {
+        width: 350px;
+        background: rgba(22, 27, 34, 0.98);
+        border-left: 1px solid rgba(48, 54, 61, 0.8);
+        overflow-y: auto;
+        padding: 1.25rem;
+      }
+      .hotspot-sidebar-title {
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #8b949e;
+        margin-bottom: 1rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid #30363d;
+      }
+
+      .hotspot-card {
+        background: rgba(13, 17, 23, 0.8);
+        border-radius: 10px;
+        padding: 1rem;
+        border: 1px solid #30363d;
+        margin-bottom: 1rem;
+        transition: transform 0.2s;
+      }
+      .hotspot-card:hover {
+        transform: translateY(-2px);
+        border-color: rgba(0, 230, 255, 0.4);
+      }
+      .hc-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.5rem;
+      }
+      .hc-risk-high { color: #ff4444; font-weight: bold; }
+      .hc-risk-medium { color: #ffaa00; font-weight: bold; }
+      .hc-risk-low { color: #44cc44; font-weight: bold; }
+      .hc-crime {
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: #e6edf3;
+      }
+      .hc-stat {
+        font-size: 0.85rem;
+        color: #8b949e;
+        margin-bottom: 0.2rem;
+      }
+
+      /* Initial Loading overlay */
+      #loadingOverlay {
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(5, 11, 21, 0.8);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        color: var(--neon-blue);
+        font-family: 'Rajdhani', sans-serif;
+        font-size: 1.5rem;
+      }
+    </style>
+  
+    <!-- PWA Setup -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0d1117">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="/static/icon-192.png">
+
+  
+    <!-- Mobile Responsive Additions -->
+    <style>
+    @media (max-width: 768px) {
+        .sidebar { display: none !important; }
+        .content-overlay, .heatmap-layout, .analytics-layout, .reports-layout, .forecast-layout, .safe-zones-layout { 
+            padding-bottom: 90px !important; margin-left: 0 !important; width: 100% !important; flex-direction: column !important; height: auto !important; position: static !important;
+        }
+        .main-content { margin-left: 0 !important; width: 100% !important; padding-bottom: 90px !important; position: static !important; }
+        .glass-panel, .analytics-card, .chart-container, .table-container, .grid-container, .metrics-grid { 
+            grid-template-columns: 1fr !important; 
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        #heatmap, #world-map, #map, #crimeMap, #crimeHeatMap, .heatmap-map-container, .forecast-map-container, .safe-zones-map-container, #forecastMap, #safeZonesMap { height: 400px !important; min-height: 400px !important; width: 100% !important; }
+        .heatmap-side-panel, .forecast-side-panel, .safe-zones-side-panel { width: 100% !important; }
+        input, select, textarea, button { font-size: 16px !important; }
+        body { overflow-y: auto !important; height: auto !important; }
+    }
+
+    .gov-bottom-nav { display: none; }
+    @media (max-width: 768px) {
+        .gov-bottom-nav {
+            display: flex; position: fixed; bottom: 0; left: 0; right: 0; height: 76px;
+            background: rgba(5,11,21,0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(0,230,255,0.2); z-index: 9999;
+            justify-content: space-around; align-items: center; padding: 0 10px 10px;
+        }
+        .gov-bottom-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: rgba(255,255,255,0.5); text-decoration: none; font-size: 10px; transition: 0.3s; width: 20%; }
+        .gov-bottom-nav a.active { color: #00e6ff; text-shadow: 0 0 10px rgba(0,230,255,0.5); }
+        .gov-bottom-nav i { font-size: 20px; }
+    }
+    </style>
+
+</head>
+  <body class="forecast-page">
+    <!-- Sidebar -->
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-icon"><i class="fas fa-shield-alt"></i></div>
+            <span class="logo-text">GCAS CORE</span>
+        </div>
+
+        <ul class="nav-links">
+            <li class="nav-item">
+                <a href="{{ url_for('gov_portal') }}" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-home"></i></div>
+                    <span class="nav-text">Home</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('gov_portal', section='dashboard') }}" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-chart-line"></i></div>
+                    <span class="nav-text">Dashboard</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('gov_heatmap') }}" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-map-marked-alt"></i></div>
+                    <span class="nav-text">Heatmap</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('gov_forecast') }}" class="nav-link active">
+                    <div class="nav-icon"><i class="fas fa-satellite-dish"></i></div>
+                    <span class="nav-text">Forecast</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('gov_reports') }}" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-file-contract"></i></div>
+                    <span class="nav-text">Crime Reports</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('gov_analytics') if url_for else '/analytics_engine' }}" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-brain"></i></div>
+                    <span class="nav-text">Analytics Engine</span>
+                </a>
+            </li>
+        </ul>
+
+        <ul class="nav-links sidebar-footer">
+            <li class="nav-item">
+                <a href="#" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-cog"></i></div>
+                    <span class="nav-text">Settings</span>
+                </a>
+            </li>
+        </ul>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="forecast-layout">
+      <!-- Top Summary -->
+      <div class="top-summary-bar">
+        <h4>Predictive Crime Clustering Analysis</h4>
+        <div class="summary-stats">
+          <span id="totalHotspotsText">Analyzing clustering...</span>
+          <span id="highRiskText" class="high-risk"></span>
+        </div>
+      </div>
+
+      <!-- Map + List Wrapper -->
+      <div class="content-wrapper">
+        <div class="map-container">
+          <div id="loadingOverlay"><i class="fas fa-spinner fa-spin me-2"></i> Generating Machine Learning Forecast...</div>
+          <div id="forecastMap"></div>
+        </div>
+
+        <!-- Hotspot List Panel -->
+        <aside class="hotspot-sidebar">
+          <div class="hotspot-sidebar-title">Predicted Risk Zones</div>
+          <div id="hotspotList">
+            <!-- Dynamically populated via JS -->
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <!-- Leaflet Heatmap -->
+    <script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+
+    <script>
+      let map;
+      let heatLayer;
+
+      function initMap() {
+        const defaultCenter = [9.96, 76.28]; // Ernakulam fallback
+
+        map = L.map("forecastMap", {
+          center: defaultCenter,
+          zoom: 12,
+          zoomControl: false
+        });
+
+        L.control.zoom({ position: "bottomright" }).addTo(map);
+
+        L.tileLayer(
+          "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+          {
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+            subdomains: "abcd",
+            maxZoom: 19
+          }
+        ).addTo(map);
+
+        // Attempt Geolocation to auto-center
+        if ("geolocation" in navigator) {
+          navigator.geolocation.getCurrentPosition(
+            function (position) {
+              const uLat = position.coords.latitude;
+              const uLng = position.coords.longitude;
+              map.setView([uLat, uLng], 13);
+            },
+            function (err) {
+              console.warn("Geolocation failed. Using Ernakulam center.", err);
+            }
+          );
+        }
+
+        fetchForecastData();
+      }
+
+      function fetchForecastData() {
+        fetch('/api/forecast')
+          .then(res => res.json())
+          .then(data => {
+            document.getElementById('loadingOverlay').style.display = 'none';
+            renderForecast(data);
+          })
+          .catch(err => {
+            console.error(err);
+            document.getElementById('loadingOverlay').innerHTML = 'Error loading forecast data';
+          });
+      }
+
+      function renderForecast(clusters) {
+        if (!clusters || clusters.length === 0) return;
+
+        let highRiskCount = 0;
+        const heatPoints = [];
+        const listContainer = document.getElementById('hotspotList');
+        listContainer.innerHTML = '';
+
+        clusters.sort((a, b) => b.intensity - a.intensity).forEach(cluster => {
+          // Heatmap data points
+          heatPoints.push([cluster.lat, cluster.lng, cluster.intensity]);
+
+          if (cluster.risk_level === 'High') highRiskCount++;
+
+          // Build sidebar cards
+          let riskClass = '';
+          if (cluster.risk_level === 'High') riskClass = 'hc-risk-high';
+          else if (cluster.risk_level === 'Medium') riskClass = 'hc-risk-medium';
+          else riskClass = 'hc-risk-low';
+
+          const card = document.createElement('div');
+          card.className = 'hotspot-card';
+          card.innerHTML = `
+            <div class="hc-header">
+              <span class="hc-crime"><i class="fas fa-exclamation-circle me-1"></i> ${cluster.dominant_crime} Zone</span>
+              <span class="${riskClass}">${cluster.risk_level} Risk</span>
+            </div>
+            <div class="hc-stat">Predicted Incidents: ${cluster.incident_count}</div>
+            <div class="hc-stat">Avg Severity (1-5): ${cluster.avg_severity}</div>
+            <div class="hc-stat mt-2" style="font-family: monospace; font-size: 0.75rem;">Lat: ${cluster.lat.toFixed(4)}, Lng: ${cluster.lng.toFixed(4)}</div>
+          `;
+          
+          card.addEventListener('click', () => {
+            map.flyTo([cluster.lat, cluster.lng], 15);
+          });
+
+          listContainer.appendChild(card);
+        });
+
+        // Update Top Summary
+        document.getElementById('totalHotspotsText').textContent = `${clusters.length} Hotspots Identified`;
+        document.getElementById('highRiskText').textContent = `${highRiskCount} High-Risk Zones`;
+
+        // Render Heatmap Layer
+        if (heatLayer) map.removeLayer(heatLayer);
+        heatLayer = L.heatLayer(heatPoints, {
+          radius: 40,
+          blur: 30,
+          maxZoom: 17,
+          gradient: {
+            0.4: 'blue',
+            0.6: 'cyan',
+            0.8: 'yellow',
+            1.0: 'red'
+          }
+        }).addTo(map);
+      }
+
+      document.addEventListener('DOMContentLoaded', initMap);
+    </script>
+  
+    <!-- PWA Service Worker -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+          navigator.serviceWorker.register('/sw.js').then(function(registration) {
+            console.log('ServiceWorker registration successful with scope: ', registration.scope);
+          }, function(err) {
+            console.log('ServiceWorker registration failed: ', err);
+          });
+        });
+      }
+    </script>
+
+  
+  <!-- Government Mobile Bottom Nav -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <nav class="gov-bottom-nav">
+      <a href="{{ url_for('gov_portal') }}" class="{% if request.endpoint == 'gov_portal' %}active{% endif %}">
+          <i class="fa-solid fa-desktop"></i><span>Dashboard</span>
+      </a>
+      <a href="{{ url_for('gov_heatmap') }}" class="{% if request.endpoint == 'gov_heatmap' %}active{% endif %}">
+          <i class="fa-solid fa-map"></i><span>Heatmap</span>
+      </a>
+      <a href="{{ url_for('gov_reports') }}" class="{% if request.endpoint == 'gov_reports' %}active{% endif %}">
+          <i class="fa-solid fa-folder-open"></i><span>Reports</span>
+      </a>
+      <a href="{{ url_for('gov_forecast') }}" class="{% if request.endpoint == 'gov_forecast' %}active{% endif %}">
+          <i class="fa-solid fa-chart-line"></i><span>Forecast</span>
+      </a>
+      <a href="{{ url_for('gov_analytics') }}" class="{% if request.endpoint == 'gov_analytics' %}active{% endif %}">
+          <i class="fa-solid fa-chart-pie"></i><span>Analytics</span>
+      </a>
+  </nav>
+
+</body>
+</html>

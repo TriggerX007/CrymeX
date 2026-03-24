@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Report Crime | Crime Pattern Forecasting</title>
+
+    <!-- Bootstrap 5 -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+
+    <!-- Custom Dark Theme -->
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/dark-theme.css') }}"
+    />
+
+    <!-- Leaflet CSS -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+
+    <!-- Page specific styles -->
+    <style>
+      body.report-page {
+        background: radial-gradient(ellipse at top, #0d1117 0%, #010409 100%);
+        min-height: 100vh;
+        font-family: "Segoe UI", system-ui, sans-serif;
+        color: #e6edf3;
+        overflow-x: hidden;
+      }
+
+      @media (min-width: 1024px) {
+          .sidebar {
+            width: 70px; position: fixed; left: 0; top: 0; bottom: 0;
+            background: rgba(5,20,18,0.45); backdrop-filter: blur(40px);
+            border-right: 1px solid rgba(255,255,255,0.1);
+            display: flex; flex-direction: column; z-index: 3000;
+            box-shadow: 2px 0 20px rgba(0,0,0,0.3);
+            transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); overflow: hidden;
+          }
+          .sidebar:hover { width: 220px; }
+          .sidebar-header { height: 70px; display: flex; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px; text-decoration: none; }
+          .sidebar-header .logo-icon { font-size: 1.8rem; color: #00e5c8; min-width: 70px; text-align: center; font-weight: 700; }
+          .sidebar-header .logo-text { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.5px; color: #fff; opacity: 0; white-space: nowrap; transition: opacity 0.2s; transform: translateX(-10px); }
+          .sidebar-header .logo-text .c { color: #00e5c8; filter: drop-shadow(0 0 10px rgba(0,229,200,0.8)); }
+          .sidebar-header .logo-text .x { color: #ff5c7a; filter: drop-shadow(0 0 10px rgba(255,92,122,0.7)); }
+          .sidebar:hover .logo-text { opacity: 1; transform: translateX(0); transition-delay: 0.1s; }
+          .sidebar-nav { display: flex; flex-direction: column; gap: 5px; flex: 1; list-style: none; padding: 0; margin: 0; }
+          .sidebar-btn { display: flex; align-items: center; height: 50px; text-decoration: none; color: rgba(255,255,255,0.6); font-weight: 600; font-size: 14px; transition: all 0.3s; position: relative; }
+          .sidebar-btn:hover { background: rgba(0,229,200,0.05); color: #fff; }
+          .sidebar-btn.active { color: #00e5c8; background: rgba(0,229,200,0.1); border-right: 3px solid #00e5c8; }
+          .sidebar-btn .nav-icon { min-width: 70px; text-align: center; font-size: 18px; }
+          .sidebar-btn .nav-text { white-space: nowrap; opacity: 0; transition: opacity 0.2s; transform: translateX(-10px); }
+          .sidebar:hover .nav-text { opacity: 1; transform: translateX(0); transition-delay: 0.1s; }
+          .sidebar-footer { margin-top: auto; border-top: 1px solid rgba(255,255,255,0.1); padding: 10px 0; }
+      }
+
+      .report-layout {
+        display: flex;
+        height: 100vh;
+        gap: 20px;
+        padding: 1.25rem;
+      }
+      @media (min-width: 1024px) {
+        .report-layout {
+            margin-left: 70px;
+            transition: margin-left 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+      }
+
+      .report-map-container {
+        flex: 1;
+        min-width: 0;
+        position: relative;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid rgba(48, 54, 61, 0.8);
+      }
+      #crimeReportMap {
+        width: 100%;
+        height: 100%;
+        background: #0d1117;
+      }
+
+      .report-form-panel {
+        width: 350px;
+        min-width: 300px;
+        background: rgba(22, 27, 34, 0.98);
+        border-radius: 12px;
+        border: 1px solid rgba(48, 54, 61, 0.8);
+        padding: 1.5rem;
+        overflow-y: auto;
+      }
+
+      .form-section {
+        margin-bottom: 1.5rem;
+      }
+      .form-section-title {
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #8b949e;
+        margin-bottom: 0.75rem;
+        padding-bottom: 0.35rem;
+        border-bottom: 1px solid #30363d;
+      }
+
+      .form-control {
+        background: #161b22;
+        border: 1px solid #30363d;
+        color: #e6edf3;
+        border-radius: 8px;
+      }
+      .form-control:focus {
+        border-color: #00e6ff;
+        box-shadow: 0 0 0 0.2rem rgba(0, 230, 255, 0.25);
+      }
+      .form-select {
+        background: #161b22;
+        border: 1px solid #30363d;
+        color: #e6edf3;
+        border-radius: 8px;
+      }
+      .form-select:focus {
+        border-color: #00e6ff;
+        box-shadow: 0 0 0 0.2rem rgba(0, 230, 255, 0.25);
+      }
+
+      .btn-submit {
+        background: #00e6ff;
+        border: none;
+        color: #0d1117;
+        border-radius: 8px;
+        padding: 0.75rem 1.5rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s;
+        width: 100%;
+      }
+      .btn-submit:hover {
+        background: #00d4e6;
+      }
+
+      .coords-display {
+        background: rgba(13, 17, 23, 0.9);
+        border: 1px solid #30363d;
+        border-radius: 8px;
+        padding: 0.75rem;
+        font-family: "Consolas", monospace;
+        font-size: 0.85rem;
+        color: #79c0ff;
+      }
+      .coords-display .label {
+        color: #8b949e;
+        margin-right: 0.5rem;
+      }
+      .coords-display .value {
+        color: #00e6ff;
+      }
+
+      .leaflet-popup-content-wrapper {
+        background: #161b22;
+        color: #e6edf3;
+        border-radius: 10px;
+        border: 1px solid #30363d;
+      }
+      .leaflet-popup-tip {
+        background: #161b22;
+      }
+    </style>
+  
+    <!-- PWA Setup -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0d1117">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="/static/icon-192.png">
+
+  
+    <!-- Mobile Responsive Additions -->
+    <style>
+    @media (max-width: 768px) {
+        .sidebar { display: none !important; }
+        .main-content, .report-layout, .heatmap-layout, .container, .main, .page-wrapper, .forecast-layout, .safe-zones-layout { 
+            padding-bottom: 90px !important; margin-left: 0 !important; width: 100% !important; flex-direction: column !important; height: auto !important; position: static !important;
+        }
+        #publicMap, #crimeReportMap, #safeZoneMap, #heatmap, #crimeHeatMap, .heatmap-map-container, .report-map-container, .safe-zones-map-container, #forecastMap, #safeZonesMap { height: 400px !important; min-height: 400px !important; width: 100% !important; }
+        .heatmap-side-panel, .forecast-side-panel, .safe-zones-side-panel { width: 100% !important; }
+        input, select, textarea { font-size: 16px !important; }
+        .report-form-panel { width: 100% !important; }
+        body { overflow-y: auto !important; height: auto !important; }
+    }
+
+    .pub-bottom-nav { display: none; }
+    @media (max-width: 768px) {
+        .pub-bottom-nav {
+            display: flex; position: fixed; bottom: 0; left: 0; right: 0; height: 76px;
+            background: rgba(5,20,18,0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(0,229,200,0.2); z-index: 9999;
+            justify-content: space-around; align-items: center; padding: 0 10px 10px;
+        }
+        .pub-bottom-nav a { display: flex; flex-direction: column; align-items: center; gap: 4px; color: rgba(255,255,255,0.4); text-decoration: none; font-size: 10px; width: 20%; }
+        .pub-bottom-nav a.active { color: #00e5c8; text-shadow: 0 0 10px rgba(0,229,200,0.5); }
+        .pub-bottom-nav i { font-size: 20px; }
+        .pub-bottom-nav .report-btn {
+            background: rgba(0,229,200,0.15); border: 1px solid rgba(0,229,200,0.4); border-radius: 20px;
+            color: #00e5c8; padding: 8px 12px; position: relative; top: -5px; box-shadow: 0 4px 15px rgba(0,229,200,0.2);
+            width: auto; flex: unset;
+        }
+    }
+    </style>
+
+</head>
+  <body class="dark-bg report-page">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar fade-in">
+        <a href="{{ url_for('public_dashboard') }}" class="sidebar-header">
+            <div class="logo-icon">C</div>
+            <div class="logo-text"><span class="c">C</span>ryme<span class="x">X</span></div>
+        </a>
+        <div class="sidebar-nav">
+          <a href="{{ url_for('public_dashboard') }}" class="sidebar-btn"><div class="nav-icon"><i class="bi bi-grid-1x2-fill"></i></div> <span class="nav-text">Dashboard</span></a>
+          <a href="{{ url_for('public_heatmap') }}" class="sidebar-btn"><div class="nav-icon"><i class="bi bi-map-fill"></i></div> <span class="nav-text">Map View</span></a>
+          <a href="{{ url_for('public_safe_zones') }}" class="sidebar-btn"><div class="nav-icon"><i class="bi bi-shield-fill"></i></div> <span class="nav-text">Safe Zones</span></a>
+          <a href="{{ url_for('report_crime') }}" class="sidebar-btn active"><div class="nav-icon"><i class="bi bi-exclamation-octagon-fill"></i></div> <span class="nav-text">Report Crime</span></a>
+        </div>
+        <div class="sidebar-footer">
+          <a href="{{ url_for('logout') }}" class="sidebar-btn"><div class="nav-icon"><i class="bi bi-box-arrow-right"></i></div> <span class="nav-text">Logout</span></a>
+        </div>
+    </aside>
+
+    <!-- ========== MAIN LAYOUT: MAP + FORM PANEL ========== -->
+    <div class="report-layout">
+      <!-- Map section -->
+      <div class="report-map-container">
+        <div id="crimeReportMap"></div>
+      </div>
+
+      <!-- Form panel -->
+      <aside class="report-form-panel">
+        <div class="form-section">
+          <div class="form-section-title">Step 1: Select Location</div>
+          <p class="text-muted small mb-3">
+            Click on the map to choose the crime location.
+          </p>
+          <div class="coords-display">
+            <div>
+              <span class="label">Latitude:</span>
+              <span class="value" id="selectedLat">—</span>
+            </div>
+            <div>
+              <span class="label">Longitude:</span>
+              <span class="value" id="selectedLng">—</span>
+            </div>
+          </div>
+
+          <!-- Detected / selected address (reverse geocoded) -->
+          <div class="mt-3">
+            <div class="form-section-title mb-2" style="border-bottom: none;">
+              Your Current Location
+            </div>
+            <div class="coords-display" id="locationAddressBox">
+              <span class="value" id="currentLocationText"
+                >Detecting location...</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <form id="crimeReportForm">
+          <div class="form-section">
+            <div class="form-section-title">Step 2: Crime Details</div>
+
+            <div class="mb-3">
+              <label for="crimeType" class="form-label">Crime Type</label>
+              <select
+                class="form-select"
+                id="crimeType"
+                name="crime_type"
+                required
+              >
+                <option value="">Select crime type</option>
+                <option value="Theft">Theft</option>
+                <option value="Assault">Assault</option>
+                <option value="Robbery">Robbery</option>
+                <option value="Cyber Crime">Cyber Crime</option>
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label for="severity" class="form-label">Severity (1-5)</label>
+              <select
+                class="form-select"
+                id="severity"
+                name="severity"
+                required
+              >
+                <option value="">Select severity</option>
+                <option value="1">1 - Minor</option>
+                <option value="2">2 - Low</option>
+                <option value="3">3 - Medium</option>
+                <option value="4">4 - High</option>
+                <option value="5">5 - Critical</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <div class="form-section-title">Step 3: Submit Report</div>
+            <button type="submit" class="btn-submit">Report Crime</button>
+          </div>
+        </form>
+      </aside>
+    </div>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Leaflet JS -->
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+
+    <script>
+      // ========== MAP INITIALIZATION ==========
+      // Default center: Kochi, Kerala (used when geolocation is unavailable
+      // or the user denies location permission).
+      var DEFAULT_CENTER = [9.9312, 76.2673];
+      var DEFAULT_ZOOM = 12;
+
+      // Create map with default center (Kochi)
+      var map = L.map("crimeReportMap", {
+        center: DEFAULT_CENTER,
+        zoom: DEFAULT_ZOOM,
+        zoomControl: false,
+      });
+
+      // Add zoom control
+      L.control.zoom({ position: "bottomright" }).addTo(map);
+
+      // Dark base layer (CartoDB Dark)
+      L.tileLayer(
+        "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+        {
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+          subdomains: "abcd",
+          maxZoom: 19,
+        },
+      ).addTo(map);
+
+      // Helper: reverse geocode a lat/lng into a human-readable address
+      // using OpenStreetMap Nominatim, then update the UI.
+      function reverseGeocodeAndDisplay(lat, lng, labelForUser) {
+        var locationTextEl = document.getElementById("currentLocationText");
+
+        // Show temporary status while we look up the address
+        locationTextEl.textContent = "Finding address for selected location...";
+
+        // Nominatim reverse geocoding (free, OpenStreetMap-based)
+        fetch(
+          "https://nominatim.openstreetmap.org/reverse?format=json&lat=" +
+            encodeURIComponent(lat) +
+            "&lon=" +
+            encodeURIComponent(lng) +
+            "&zoom=18&addressdetails=1",
+        )
+          .then(function (response) {
+            return response.json();
+          })
+          .then(function (data) {
+            var displayName = data && data.display_name
+              ? data.display_name
+              : "Lat: " + lat.toFixed(5) + ", Lng: " + lng.toFixed(5);
+
+            // If this address comes from automatic geolocation, we label it
+            // as the user's current location. If it is from a manual click
+            // on the map, we label it as the selected report location.
+            if (labelForUser) {
+              locationTextEl.textContent = displayName;
+            } else {
+              locationTextEl.textContent =
+                "Selected location: " + displayName;
+            }
+          })
+          .catch(function (error) {
+            console.error("Reverse geocoding error:", error);
+            // On failure, still show something meaningful.
+            if (labelForUser) {
+              locationTextEl.textContent =
+                "Unable to detect address for your location.";
+            } else {
+              locationTextEl.textContent =
+                "Unable to detect address for selected point.";
+            }
+          });
+      }
+
+      // ========== GEOLOCATION AUTO-CENTER ==========
+      // Try to use the browser's Geolocation API to center the map on the
+      // user's current position and show a human-readable address.
+      if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          function (position) {
+            // SUCCESS: we received coordinates from the browser.
+            var userLat = position.coords.latitude;
+            var userLng = position.coords.longitude;
+
+            // Center map on user's current location with a closer zoom.
+            map.setView([userLat, userLng], 13);
+
+            // Also update the coordinate display and marker so the user sees
+            // that this location will be used if they immediately submit.
+            updateSelectedLocation(userLat, userLng);
+
+            // Reverse geocode to show "Your Current Location" as an address.
+            reverseGeocodeAndDisplay(userLat, userLng, true);
+          },
+          function (error) {
+            // FAILURE or permission denied: keep default Kochi center and show
+            // a clear fallback message in the UI.
+            console.warn(
+              "Geolocation failed or permission denied. Using default Kochi center.",
+              error,
+            );
+            document.getElementById("currentLocationText").textContent =
+              "Default location: Kochi, Kerala";
+          },
+        );
+      } else {
+        // Geolocation is not supported in this browser.
+        console.warn(
+          "Geolocation not supported. Using default Kochi center for the map.",
+        );
+        document.getElementById("currentLocationText").textContent =
+          "Default location: Kochi, Kerala";
+      }
+
+      // ========== MAP CLICK HANDLER ==========
+      // When user clicks on the map, we:
+      // 1) Update the selected latitude/longitude
+      // 2) Move a marker to that point
+      // 3) Reverse geocode the clicked point to show a readable address
+      var selectedMarker = null;
+
+      function updateSelectedLocation(lat, lng) {
+        var latFixed = parseFloat(lat).toFixed(6);
+        var lngFixed = parseFloat(lng).toFixed(6);
+
+        // Update coordinate text shown to the user
+        document.getElementById("selectedLat").textContent = latFixed;
+        document.getElementById("selectedLng").textContent = lngFixed;
+
+        // Remove previous marker
+        if (selectedMarker) {
+          map.removeLayer(selectedMarker);
+        }
+
+        // Add new marker at the selected location
+        selectedMarker = L.marker([lat, lng]).addTo(map);
+      }
+
+      map.on("click", function (e) {
+        var lat = e.latlng.lat;
+        var lng = e.latlng.lng;
+
+        updateSelectedLocation(lat, lng);
+
+        // Reverse geocode the clicked point to show a readable address
+        // for the crime location the user is reporting.
+        reverseGeocodeAndDisplay(lat, lng, false);
+      });
+
+      // ========== FORM SUBMISSION ==========
+      // Handle form submit via JavaScript fetch
+      document
+        .getElementById("crimeReportForm")
+        .addEventListener("submit", function (e) {
+          e.preventDefault(); // Prevent default form submission
+
+          // Get form data
+          var formData = new FormData(this);
+          var lat = document.getElementById("selectedLat").textContent;
+          var lng = document.getElementById("selectedLng").textContent;
+
+          // Validate location selected
+          if (lat === "—" || lng === "—") {
+            alert("Please select a location on the map first.");
+            return;
+          }
+
+          // Add coordinates to form data
+          formData.append("latitude", lat);
+          formData.append("longitude", lng);
+
+          // Submit via fetch
+          fetch("/report-crime", {
+            method: "POST",
+            body: formData,
+          })
+            .then((response) => response.json())
+            .then((data) => {
+              if (data.message) {
+                alert("Crime report submitted successfully!");
+                // Reset form and map
+                this.reset();
+                document.getElementById("selectedLat").textContent = "—";
+                document.getElementById("selectedLng").textContent = "—";
+                if (selectedMarker) {
+                  map.removeLayer(selectedMarker);
+                  selectedMarker = null;
+                }
+              } else {
+                alert("Error: " + data.error);
+              }
+            })
+            .catch((error) => {
+              console.error("Error:", error);
+              alert("An error occurred. Please try again.");
+            });
+        });
+    </script>
+  
+    <!-- PWA Service Worker -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+          navigator.serviceWorker.register('/sw.js').then(function(registration) {
+            console.log('ServiceWorker registration successful with scope: ', registration.scope);
+          }, function(err) {
+            console.log('ServiceWorker registration failed: ', err);
+          });
+        });
+      }
+    </script>
+
+  
+  <!-- Public Mobile Bottom Nav -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet"/>
+  <nav class="pub-bottom-nav">
+      <a href="{{ url_for('public_dashboard') }}" class="{% if request.endpoint == 'public_dashboard' %}active{% endif %}">
+          <i class="bi bi-grid-1x2-fill"></i><span>Home</span>
+      </a>
+      <a href="{{ url_for('public_heatmap') }}" class="{% if request.endpoint == 'public_heatmap' %}active{% endif %}">
+          <i class="bi bi-map-fill"></i><span>Map</span>
+      </a>
+      <a href="{{ url_for('report_crime') }}" class="report-btn {% if request.endpoint == 'report_crime' %}active{% endif %}">
+          <i class="bi bi-plus-lg"></i><span>Report</span>
+      </a>
+      <a href="{{ url_for('public_safe_zones') }}" class="{% if request.endpoint == 'public_safe_zones' %}active{% endif %}">
+          <i class="bi bi-shield-fill"></i><span>Safe</span>
+      </a>
+      <a href="{{ url_for('logout') }}">
+          <i class="bi bi-box-arrow-right"></i><span>Logout</span>
+      </a>
+  </nav>
+
+</body>
+</html>

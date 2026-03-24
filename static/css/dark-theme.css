@@ -1,0 +1,132 @@
+/* ---------- Login page: dark futuristic theme ---------- */
+body.dark-bg {
+    font-family: 'Segoe UI', sans-serif;
+    color: #fff;
+    min-height: 100vh;
+}
+body.dark-bg:not(.login-page) {
+    background: radial-gradient(circle at top, #0f2027, #000);
+}
+body.dark-bg.login-page {
+    background: #0a0a0f;
+    position: relative;
+}
+
+/* Scattered blue/teal glow in the background (login page only) */
+body.dark-bg.login-page::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+        radial-gradient(circle at 15% 25%, rgba(0, 230, 255, 0.12) 0%, transparent 25%),
+        radial-gradient(circle at 85% 75%, rgba(0, 200, 220, 0.1) 0%, transparent 30%),
+        radial-gradient(circle at 50% 50%, rgba(0, 180, 220, 0.06) 0%, transparent 40%),
+        radial-gradient(circle at 70% 20%, rgba(0, 230, 255, 0.08) 0%, transparent 20%),
+        radial-gradient(circle at 20% 80%, rgba(0, 200, 230, 0.09) 0%, transparent 22%);
+    pointer-events: none;
+    z-index: 0;
+}
+
+body.dark-bg.login-page .container {
+    position: relative;
+    z-index: 1;
+}
+
+.login-card {
+    background: rgba(18, 18, 22, 0.98);
+    padding: 35px;
+    border-radius: 16px;
+    width: 380px;
+    border: 1px solid rgba(0, 230, 255, 0.35);
+    box-shadow: 0 0 40px rgba(0, 230, 255, 0.15), 0 0 80px rgba(0, 230, 255, 0.08);
+}
+
+.login-card h2 {
+    color: #00e6ff;
+    font-weight: 700;
+    text-shadow: 0 0 20px rgba(0, 230, 255, 0.6), 0 0 40px rgba(0, 230, 255, 0.3);
+}
+
+.login-card .text-muted {
+    color: #9ca3af !important;
+}
+
+.role-switch {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.role-switch .btn {
+    width: 48%;
+    background: #1a1a1f;
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.role-switch .btn.active {
+    background: #00e6ff;
+    color: #fff;
+    font-weight: 600;
+    border-color: #00e6ff;
+    box-shadow: 0 0 20px rgba(0, 230, 255, 0.5), 0 0 40px rgba(0, 230, 255, 0.2);
+}
+
+.role-switch .btn:not(.active):hover {
+    border-color: rgba(255, 255, 255, 0.5);
+    background: rgba(30, 30, 36, 0.9);
+}
+
+.form-label {
+    color: #fff;
+}
+
+.form-control {
+    background: #12121a;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #fff;
+    border-radius: 10px;
+    padding: 10px 14px;
+}
+
+.form-control::placeholder {
+    color: #6b7280;
+}
+
+.form-control:focus {
+    background: #12121a;
+    color: #fff;
+    border-color: #00e6ff;
+    box-shadow: 0 0 0 3px rgba(0, 230, 255, 0.2);
+}
+
+.btn-primary {
+    background: linear-gradient(90deg, #00e6ff, #0077b6);
+    border: none;
+    color: #fff;
+    font-weight: 600;
+    padding: 12px;
+    border-radius: 10px;
+    box-shadow: 0 0 25px rgba(0, 230, 255, 0.35), 0 0 50px rgba(0, 230, 255, 0.15);
+    transition: box-shadow 0.2s ease;
+}
+
+.btn-primary:hover {
+    box-shadow: 0 0 30px rgba(0, 230, 255, 0.5), 0 0 60px rgba(0, 230, 255, 0.2);
+}
+.dashboard-card {
+    background: rgba(20, 20, 20, 0.95);
+    border-radius: 14px;
+    padding: 20px;
+    color: #fff;
+    box-shadow: 0 0 20px rgba(0, 255, 255, 0.12);
+}
+
+.dashboard-card h6 {
+    color: #aaa;
+    margin-bottom: 8px;
+}

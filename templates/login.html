@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CrymeX | Access Portal</title>
+
+    <!-- PWA Setup -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0d1117">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="/static/icon-192.png">
+
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #020608;
+            --cyan: #00e6ff;
+            --red: #ff3b3b;
+            --glass: rgba(0, 230, 255, 0.04);
+            --glass-border: rgba(0, 230, 255, 0.15);
+            --text: #e0faff;
+            --dim: #3a5560;
+            --mono: 'Share Tech Mono', monospace;
+            --sans: 'Syne', sans-serif;
+        }
+
+        html, body {
+            width: 100%; height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--sans);
+            overflow: hidden;
+        }
+
+        .grid-bg {
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(0,230,255,0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,230,255,0.04) 1px, transparent 1px);
+            background-size: 60px 60px;
+            animation: gridDrift 20s linear infinite;
+            z-index: 0;
+        }
+        @keyframes gridDrift {
+            0%   { background-position: 0 0; }
+            100% { background-position: 60px 60px; }
+        }
+
+        .glow-center {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 600px; height: 600px;
+            background: radial-gradient(circle, rgba(0,230,255,0.06) 0%, transparent 70%);
+            z-index: 0;
+            animation: pulse 4s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 0.6; transform: translate(-50%, -50%) scale(1); }
+            50%       { opacity: 1;   transform: translate(-50%, -50%) scale(1.1); }
+        }
+
+        .particle {
+            position: fixed;
+            border-radius: 50%;
+            background: var(--cyan);
+            opacity: 0;
+            animation: floatUp linear infinite;
+            z-index: 0;
+        }
+        @keyframes floatUp {
+            0%   { opacity: 0; transform: translateY(0) scale(0); }
+            10%  { opacity: 0.6; }
+            90%  { opacity: 0.2; }
+            100% { opacity: 0; transform: translateY(-100vh) scale(1); }
+        }
+
+        .scanlines {
+            position: fixed;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0,0,0,0.08) 2px,
+                rgba(0,0,0,0.08) 4px
+            );
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .wrapper {
+            position: relative;
+            z-index: 10;
+            width: 100vw; height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .badge-top {
+            font-family: var(--mono);
+            font-size: 11px;
+            letter-spacing: 4px;
+            color: var(--cyan);
+            opacity: 0.7;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+            animation: fadeIn 1s ease 0.2s both;
+        }
+        .badge-top::before { content: '[ '; }
+        .badge-top::after  { content: ' ]'; }
+
+        .logo-wrap {
+            text-align: center;
+            margin-bottom: 12px;
+            animation: fadeIn 1s ease 0.4s both;
+        }
+
+        /* ── Radar icon ── */
+        .logo-icon {
+            width: 72px; height: 72px;
+            margin: 0 auto 16px;
+            filter: drop-shadow(0 0 14px rgba(0,230,255,0.5));
+        }
+
+        @keyframes radarSweep {
+            from { transform: rotate(0deg); }
+            to   { transform: rotate(360deg); }
+        }
+
+        .radar-sweep {
+            transform-origin: 32px 32px;
+            animation: radarSweep 2.5s linear infinite;
+        }
+
+        .title {
+            font-size: clamp(36px, 8vw, 64px);
+            font-weight: 800;
+            letter-spacing: -1px;
+            line-height: 1;
+            background: linear-gradient(135deg, #ffffff 0%, var(--cyan) 50%, #0099bb 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .title .c { -webkit-text-fill-color: var(--cyan); font-weight: 800; }
+        .title .x { -webkit-text-fill-color: var(--red);  font-weight: 800; }
+        .title .mid {
+            background: linear-gradient(135deg, #ffffff 0%, var(--cyan) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-family: var(--mono);
+            font-size: 12px;
+            letter-spacing: 3px;
+            color: var(--dim);
+            text-transform: uppercase;
+            margin-top: 8px;
+        }
+
+        .divider {
+            width: 100%;
+            max-width: 400px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+            margin: 32px auto;
+            opacity: 0.3;
+            animation: fadeIn 1s ease 0.6s both;
+        }
+
+        .cards-row {
+            display: flex;
+            gap: 20px;
+            width: 100%;
+            max-width: 520px;
+            animation: fadeIn 1s ease 0.8s both;
+        }
+
+        .role-card {
+            flex: 1;
+            position: relative;
+            border: 1px solid var(--glass-border);
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border-radius: 16px;
+            padding: 32px 20px;
+            text-align: center;
+            text-decoration: none;
+            color: var(--text);
+            cursor: pointer;
+            overflow: hidden;
+            transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .role-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(0,230,255,0.08) 0%, transparent 60%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .role-card::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0;
+            width: 100%; height: 2px;
+            background: var(--cyan);
+            transform: scaleX(0);
+            transition: transform 0.3s ease;
+            transform-origin: left;
+        }
+
+        .role-card:hover {
+            transform: translateY(-6px);
+            border-color: rgba(0,230,255,0.5);
+            box-shadow: 0 20px 60px rgba(0,230,255,0.12), 0 0 0 1px rgba(0,230,255,0.1);
+        }
+        .role-card:hover::before { opacity: 1; }
+        .role-card:hover::after  { transform: scaleX(1); }
+
+        .role-card.gov::after {
+            background: var(--red);
+        }
+        .role-card.gov:hover {
+            border-color: rgba(255,59,59,0.5);
+            box-shadow: 0 20px 60px rgba(255,59,59,0.1), 0 0 0 1px rgba(255,59,59,0.1);
+        }
+        .role-card.gov::before {
+            background: linear-gradient(135deg, rgba(255,59,59,0.08) 0%, transparent 60%);
+        }
+
+        .card-icon {
+            width: 52px; height: 52px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            margin-bottom: 4px;
+        }
+        .role-card:not(.gov) .card-icon {
+            background: rgba(0,230,255,0.1);
+            border: 1px solid rgba(0,230,255,0.2);
+        }
+        .role-card.gov .card-icon {
+            background: rgba(255,59,59,0.1);
+            border: 1px solid rgba(255,59,59,0.2);
+        }
+
+        .card-label {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .card-desc {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--dim);
+            letter-spacing: 1px;
+            line-height: 1.6;
+        }
+
+        .card-arrow {
+            margin-top: 8px;
+            font-size: 18px;
+            opacity: 0;
+            transform: translateX(-4px);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+        .role-card:hover .card-arrow { opacity: 1; transform: translateX(4px); }
+        .role-card:not(.gov) .card-arrow { color: var(--cyan); }
+        .role-card.gov .card-arrow { color: var(--red); }
+
+        .footer-note {
+            margin-top: 32px;
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--dim);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            animation: fadeIn 1s ease 1s both;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 8px; height: 14px;
+            background: var(--cyan);
+            margin-left: 4px;
+            vertical-align: middle;
+            animation: blink 1s step-end infinite;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50%       { opacity: 0; }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(16px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 480px) {
+            .cards-row { flex-direction: column; max-width: 320px; }
+            .role-card { padding: 28px 20px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="grid-bg"></div>
+<div class="glow-center"></div>
+<div class="scanlines"></div>
+
+<div class="wrapper">
+
+    <div class="badge-top">CRYMEX SYSTEM v2.0</div>
+
+    <div class="logo-wrap">
+        <!-- Animated Radar SVG -->
+        <svg class="logo-icon" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Outer rings -->
+            <circle cx="32" cy="32" r="29" stroke="#00e6ff" stroke-width="0.8" opacity="0.2"/>
+            <circle cx="32" cy="32" r="21" stroke="#00e6ff" stroke-width="0.8" opacity="0.3"/>
+            <circle cx="32" cy="32" r="13" stroke="#00e6ff" stroke-width="0.8" opacity="0.45"/>
+            <circle cx="32" cy="32" r="5"  stroke="#00e6ff" stroke-width="1.2" opacity="0.8"/>
+            <!-- Crosshairs -->
+            <line x1="32" y1="3"  x2="32" y2="61" stroke="#00e6ff" stroke-width="0.4" opacity="0.2"/>
+            <line x1="3"  y1="32" x2="61" y2="32" stroke="#00e6ff" stroke-width="0.4" opacity="0.2"/>
+            <!-- Sweep group -->
+            <g class="radar-sweep">
+                <defs>
+                    <radialGradient id="sweepGrad" cx="0%" cy="50%" r="100%">
+                        <stop offset="0%"   stop-color="#00e6ff" stop-opacity="0"/>
+                        <stop offset="100%" stop-color="#00e6ff" stop-opacity="0.55"/>
+                    </radialGradient>
+                </defs>
+                <path d="M32,32 L32,3 A29,29 0 0,1 61,32 Z" fill="url(#sweepGrad)"/>
+                <line x1="32" y1="32" x2="32" y2="3" stroke="#00e6ff" stroke-width="1.5" opacity="1" stroke-linecap="round"/>
+            </g>
+            <!-- Blip that fades in after sweep passes -->
+            <circle cx="45" cy="20" r="2.2" fill="#00e6ff">
+                <animate attributeName="opacity" values="0;1;1;0" dur="2.5s" begin="0.6s" repeatCount="indefinite"/>
+            </circle>
+            <circle cx="45" cy="20" r="5" fill="none" stroke="#00e6ff" stroke-width="0.8">
+                <animate attributeName="opacity" values="0;0.5;0" dur="2.5s" begin="0.6s" repeatCount="indefinite"/>
+                <animate attributeName="r" values="2;8;8" dur="2.5s" begin="0.6s" repeatCount="indefinite"/>
+            </circle>
+            <!-- Center dot -->
+            <circle cx="32" cy="32" r="2.5" fill="#00e6ff"/>
+        </svg>
+
+        <div class="title">
+            <span class="c">C</span><span class="mid">ryme</span><span class="x">X</span>
+        </div>
+        <div class="subtitle">Crime Pattern Forecasting System</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="cards-row">
+        <a href="{{ url_for('login_public') }}" class="role-card">
+            <div class="card-icon">👤</div>
+            <div class="card-label">Public</div>
+            <div class="card-desc">Report crimes<br>View safe zones<br>Stay informed</div>
+            <div class="card-arrow">→</div>
+        </a>
+
+        <a href="{{ url_for('login_government') }}" class="role-card gov">
+            <div class="card-icon">🏛</div>
+            <div class="card-label">Government</div>
+            <div class="card-desc">Monitor threats<br>Analyze patterns<br>Forecast crimes</div>
+            <div class="card-arrow">→</div>
+        </a>
+    </div>
+
+    <div class="footer-note">Authorized access only <span class="cursor"></span></div>
+
+</div>
+
+<script>
+    for (let i = 0; i < 18; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        const size = Math.random() * 3 + 1;
+        p.style.cssText = `
+            width: ${size}px; height: ${size}px;
+            left: ${Math.random() * 100}vw;
+            bottom: -10px;
+            animation-duration: ${Math.random() * 12 + 8}s;
+            animation-delay: ${Math.random() * 10}s;
+        `;
+        document.body.appendChild(p);
+    }
+</script>
+
+<script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('/sw.js');
+        });
+    }
+</script>
+
+
+    <!-- PWA Service Worker -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+          navigator.serviceWorker.register('/sw.js').then(function(registration) {
+            console.log('ServiceWorker registration successful with scope: ', registration.scope);
+          }, function(err) {
+            console.log('ServiceWorker registration failed: ', err);
+          });
+        });
+      }
+    </script>
+
+  </body>
+</html>

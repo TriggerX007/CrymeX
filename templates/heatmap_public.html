@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Public Crime Heatmap | Crime Pattern Forecasting</title>
+
+    <!-- Bootstrap 5 -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+
+    <!-- Custom Dark Theme (project-wide) -->
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/dark-theme.css') }}"
+    />
+
+    <!-- Leaflet CSS (required for map) -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Heatmap page specific styles -->
+    <style>
+      /* ========== HEATMAP PAGE - DARK FUTURISTIC UI ========== */
+      :root {
+          --bg-color: #050b15;
+          --neon-blue: #00e6ff;
+          --neon-red: #ff3b3b;
+          --glass-bg: rgba(5, 11, 21, 0.65);
+          --glass-border: rgba(0, 230, 255, 0.2);
+          --text-main: #e0faff;
+          --text-dim: #5c7080;
+          --sidebar-width-collapsed: 70px;
+          --sidebar-width-expanded: 220px;
+      }
+      body.heatmap-page {
+        background: radial-gradient(ellipse at top, #0d1117 0%, #010409 100%);
+        min-height: 100vh;
+        font-family: "Segoe UI", system-ui, sans-serif;
+        color: #e6edf3;
+        overflow-x: hidden;
+      }
+
+      /* --- SIDEBAR --- */
+      @media (min-width: 1024px) {
+          .sidebar {
+            width: 70px; position: fixed; left: 0; top: 0; bottom: 0;
+            background: rgba(5,20,18,0.45); backdrop-filter: blur(40px);
+            border-right: 1px solid rgba(255,255,255,0.1);
+            display: flex; flex-direction: column; z-index: 3000;
+            box-shadow: 2px 0 20px rgba(0,0,0,0.3);
+            transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); overflow: hidden;
+          }
+          .sidebar:hover { width: 220px; }
+          .sidebar-header { height: 70px; display: flex; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px; text-decoration: none; }
+          .sidebar-header .logo-icon { font-size: 1.8rem; color: #00e5c8; min-width: 70px; text-align: center; font-weight: 700; }
+          .sidebar-header .logo-text { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.5px; color: #fff; opacity: 0; white-space: nowrap; transition: opacity 0.2s; transform: translateX(-10px); }
+          .sidebar-header .logo-text .c { color: #00e5c8; filter: drop-shadow(0 0 10px rgba(0,229,200,0.8)); }
+          .sidebar-header .logo-text .x { color: #ff5c7a; filter: drop-shadow(0 0 10px rgba(255,92,122,0.7)); }
+          .sidebar:hover .logo-text { opacity: 1; transform: translateX(0); transition-delay: 0.1s; }
+          .sidebar-nav { display: flex; flex-direction: column; gap: 5px; flex: 1; list-style: none; padding: 0; margin: 0; }
+          .sidebar-btn { display: flex; align-items: center; height: 50px; text-decoration: none; color: rgba(255,255,255,0.6); font-weight: 600; font-size: 14px; transition: all 0.3s; position: relative; }
+          .sidebar-btn:hover { background: rgba(0,229,200,0.05); color: #fff; }
+          .sidebar-btn.active { color: #00e5c8; background: rgba(0,229,200,0.1); border-right: 3px solid #00e5c8; }
+          .sidebar-btn .nav-icon { min-width: 70px; text-align: center; font-size: 18px; }
+          .sidebar-btn .nav-text { white-space: nowrap; opacity: 0; transition: opacity 0.2s; transform: translateX(-10px); }
+          .sidebar:hover .nav-text { opacity: 1; transform: translateX(0); transition-delay: 0.1s; }
+          .sidebar-footer { margin-top: auto; border-top: 1px solid rgba(255,255,255,0.1); padding: 10px 0; }
+      }
+
+      /* Main layout: map + side panel */
+      .heatmap-layout {
+        display: flex;
+        height: 100vh;
+        margin-left: 70px; /* Collapsed sidebar width */
+        gap: 0;
+      }
+
+      /* Map container - takes most of the space */
+      .heatmap-map-container {
+        flex: 1;
+        min-width: 0;
+        position: relative;
+        border-right: 1px solid rgba(48, 54, 61, 0.8);
+      }
+      #crimeHeatMap {
+        width: 100%;
+        height: 100%;
+        background: #0d1117;
+      }
+
+      /* Right side panel - legend and info */
+      .heatmap-side-panel {
+        width: 320px;
+        min-width: 280px;
+        background: rgba(22, 27, 34, 0.98);
+        border-left: 1px solid rgba(48, 54, 61, 0.8);
+        overflow-y: auto;
+        padding: 1.25rem;
+      }
+
+      .panel-section {
+        margin-bottom: 1.5rem;
+      }
+      .panel-section-title {
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #8b949e;
+        margin-bottom: 0.75rem;
+        padding-bottom: 0.35rem;
+        border-bottom: 1px solid #30363d;
+      }
+
+      /* Heatmap legend - color scale */
+      .heatmap-legend {
+        background: rgba(13, 17, 23, 0.8);
+        border-radius: 12px;
+        padding: 1rem;
+        border: 1px solid #30363d;
+      }
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.4rem 0;
+        font-size: 0.9rem;
+      }
+      .legend-color {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        flex-shrink: 0;
+        box-shadow: 0 0 12px currentColor;
+      }
+      .legend-color.high {
+        background: #ff4444;
+        color: rgba(255, 68, 68, 0.6);
+      }
+      .legend-color.medium {
+        background: #ffaa00;
+        color: rgba(255, 170, 0, 0.6);
+      }
+      .legend-color.low {
+        background: #44cc44;
+        color: rgba(68, 204, 68, 0.6);
+      }
+
+      /* Click coordinates display */
+      .click-coords-box {
+        background: rgba(13, 17, 23, 0.9);
+        border: 1px solid #30363d;
+        border-radius: 10px;
+        padding: 0.85rem;
+        font-family: "Consolas", monospace;
+        font-size: 0.8rem;
+        color: #79c0ff;
+      }
+      .click-coords-box .label {
+        color: #8b949e;
+        margin-right: 0.5rem;
+      }
+      .click-coords-box .value {
+        color: #00e6ff;
+      }
+
+      /* Mini KPI cards in side panel */
+      .heatmap-kpi-card {
+        background: rgba(13, 17, 23, 0.8);
+        border-radius: 10px;
+        padding: 0.9rem;
+        border: 1px solid #30363d;
+        margin-bottom: 0.6rem;
+      }
+      .heatmap-kpi-card h6 {
+        color: #8b949e;
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        margin-bottom: 0.25rem;
+      }
+      .heatmap-kpi-card .kpi-value {
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: #e6edf3;
+      }
+
+      /* Location search */
+      .location-search {
+        background: rgba(13, 17, 23, 0.8);
+        border-radius: 10px;
+        padding: 0.9rem;
+        border: 1px solid #30363d;
+        margin-bottom: 0.6rem;
+      }
+      .location-search input {
+        background: #161b22;
+        border: 1px solid #30363d;
+        color: #e6edf3;
+        border-radius: 6px;
+        padding: 0.4rem 0.6rem;
+        font-size: 0.9rem;
+      }
+      .location-search input:focus {
+        border-color: #00e6ff;
+        box-shadow: 0 0 0 0.2rem rgba(0, 230, 255, 0.25);
+      }
+      .location-search button {
+        background: #00e6ff;
+        border: none;
+        color: #0d1117;
+        border-radius: 6px;
+        padding: 0.4rem 0.8rem;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      .location-search button:hover {
+        background: #00d4e6;
+      }
+
+      /* Heatmap toggle */
+      .heatmap-toggle {
+        background: rgba(13, 17, 23, 0.8);
+        border-radius: 10px;
+        padding: 0.9rem;
+        border: 1px solid #30363d;
+        margin-bottom: 0.6rem;
+      }
+      .heatmap-toggle label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+        font-size: 0.9rem;
+        color: #e6edf3;
+      }
+      .heatmap-toggle input[type="checkbox"] {
+        accent-color: #00e6ff;
+      }
+
+      /* Crime type filters */
+      .crime-filters {
+        background: rgba(13, 17, 23, 0.8);
+        border-radius: 10px;
+        padding: 0.9rem;
+        border: 1px solid #30363d;
+        margin-bottom: 0.6rem;
+      }
+      .crime-filters .filter-item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.4rem;
+      }
+      .crime-filters .filter-item:last-child {
+        margin-bottom: 0;
+      }
+      .crime-filters label {
+        cursor: pointer;
+        font-size: 0.9rem;
+        color: #e6edf3;
+      }
+      .crime-filters input[type="checkbox"] {
+        accent-color: #00e6ff;
+      }
+
+      /* Leaflet popup dark styling */
+      .leaflet-popup-content-wrapper {
+        background: #161b22;
+        color: #e6edf3;
+        border-radius: 10px;
+        border: 1px solid #30363d;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      }
+      .leaflet-popup-tip {
+        background: #161b22;
+      }
+      .leaflet-popup-content {
+        margin: 0.75rem 1rem;
+        font-size: 0.9rem;
+      }
+
+      /* Responsive: stack panel below map on small screens */
+      @media (max-width: 992px) {
+        .heatmap-layout {
+          flex-direction: column;
+          height: auto;
+          min-height: 100vh;
+        }
+        .heatmap-map-container {
+          height: 70vh;
+          min-height: 400px;
+        }
+        .heatmap-side-panel {
+          width: 100%;
+          min-height: 280px;
+        }
+      }
+    </style>
+  
+    <!-- PWA Setup -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0d1117">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="/static/icon-192.png">
+
+  
+    <!-- Mobile Responsive Additions -->
+    <style>
+    @media (max-width: 768px) {
+        .sidebar { display: none !important; }
+        .main-content, .report-layout, .heatmap-layout, .container, .main, .page-wrapper, .forecast-layout, .safe-zones-layout { 
+            padding-bottom: 90px !important; margin-left: 0 !important; width: 100% !important; flex-direction: column !important; height: auto !important; position: static !important;
+        }
+        #publicMap, #crimeReportMap, #safeZoneMap, #heatmap, #crimeHeatMap, .heatmap-map-container, .report-map-container, .safe-zones-map-container, #forecastMap, #safeZonesMap { height: 400px !important; min-height: 400px !important; width: 100% !important; }
+        .heatmap-side-panel, .forecast-side-panel, .safe-zones-side-panel { width: 100% !important; }
+        input, select, textarea { font-size: 16px !important; }
+        .report-form-panel { width: 100% !important; }
+        body { overflow-y: auto !important; height: auto !important; }
+    }
+
+    .pub-bottom-nav { display: none; }
+    @media (max-width: 768px) {
+        .pub-bottom-nav {
+            display: flex; position: fixed; bottom: 0; left: 0; right: 0; height: 76px;
+            background: rgba(5,20,18,0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(0,229,200,0.2); z-index: 9999;
+            justify-content: space-around; align-items: center; padding: 0 10px 10px;
+        }
+        .pub-bottom-nav a { display: flex; flex-direction: column; align-items: center; gap: 4px; color: rgba(255,255,255,0.4); text-decoration: none; font-size: 10px; width: 20%; }
+        .pub-bottom-nav a.active { color: #00e5c8; text-shadow: 0 0 10px rgba(0,229,200,0.5); }
+        .pub-bottom-nav i { font-size: 20px; }
+        .pub-bottom-nav .report-btn {
+            background: rgba(0,229,200,0.15); border: 1px solid rgba(0,229,200,0.4); border-radius: 20px;
+            color: #00e5c8; padding: 8px 12px; position: relative; top: -5px; box-shadow: 0 4px 15px rgba(0,229,200,0.2);
+            width: auto; flex: unset;
+        }
+    }
+    </style>
+
+</head>
+  <body class="dark-bg heatmap-page">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar fade-in">
+        <a href="{{ url_for('public_dashboard') }}" class="sidebar-header">
+            <div class="logo-icon">C</div>
+            <div class="logo-text"><span class="c">C</span>ryme<span class="x">X</span></div>
+        </a>
+        <div class="sidebar-nav">
+          <a href="{{ url_for('public_dashboard') }}" class="sidebar-btn"><div class="nav-icon"><i class="bi bi-grid-1x2-fill"></i></div> <span class="nav-text">Dashboard</span></a>
+          <a href="{{ url_for('public_heatmap') }}" class="sidebar-btn active"><div class="nav-icon"><i class="bi bi-map-fill"></i></div> <span class="nav-text">Map View</span></a>
+          <a href="{{ url_for('public_safe_zones') }}" class="sidebar-btn"><div class="nav-icon"><i class="bi bi-shield-fill"></i></div> <span class="nav-text">Safe Zones</span></a>
+          <a href="{{ url_for('report_crime') }}" class="sidebar-btn"><div class="nav-icon"><i class="bi bi-exclamation-octagon-fill"></i></div> <span class="nav-text">Report Crime</span></a>
+        </div>
+        <div class="sidebar-footer">
+          <a href="{{ url_for('logout') }}" class="sidebar-btn"><div class="nav-icon"><i class="bi bi-box-arrow-right"></i></div> <span class="nav-text">Logout</span></a>
+        </div>
+    </aside>
+
+    <!-- ========== MAIN LAYOUT: MAP + SIDE PANEL ========== -->
+    <div class="heatmap-layout">
+      <!-- Map section -->
+      <div class="heatmap-map-container">
+        <div id="crimeHeatMap"></div>
+      </div>
+
+      <!-- Side panel: search, toggle, filters, legend, KPIs, click coords -->
+      <aside class="heatmap-side-panel">
+        <!-- Location Search -->
+        <div class="panel-section">
+          <div class="panel-section-title">Location Search</div>
+          <div class="location-search">
+            <input
+              type="text"
+              id="locationInput"
+              placeholder="Enter city or area name"
+            />
+            <button id="searchBtn">Search</button>
+          </div>
+        </div>
+
+        <!-- Heatmap Toggle -->
+        <div class="panel-section">
+          <div class="panel-section-title">Heatmap Control</div>
+          <div class="heatmap-toggle">
+            <label>
+              <input type="checkbox" id="heatmapToggle" checked />
+              Show Heatmap
+            </label>
+          </div>
+        </div>
+
+        <!-- Crime Type Filters -->
+        <div class="panel-section">
+          <div class="panel-section-title">Crime Type Filters</div>
+          <div class="crime-filters">
+            <div class="filter-item">
+              <input type="checkbox" id="theftFilter" checked />
+              <label for="theftFilter">Theft</label>
+            </div>
+            <div class="filter-item">
+              <input type="checkbox" id="assaultFilter" checked />
+              <label for="assaultFilter">Assault</label>
+            </div>
+            <div class="filter-item">
+              <input type="checkbox" id="robberyFilter" checked />
+              <label for="robberyFilter">Robbery</label>
+            </div>
+            <div class="filter-item">
+              <input type="checkbox" id="cyberFilter" checked />
+              <label for="cyberFilter">Cyber Crime</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-section-title">Overview</div>
+          <div class="heatmap-kpi-card">
+            <h6>Data points</h6>
+            <div class="kpi-value" id="kpiPoints">—</div>
+          </div>
+          <div class="heatmap-kpi-card">
+            <h6>Map center</h6>
+            <div class="kpi-value small" id="kpiCenter">—</div>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-section-title">Click on map</div>
+          <p class="text-muted small mb-2">
+            Click anywhere on the map to see coordinates.
+          </p>
+          <div class="click-coords-box">
+            <div>
+              <span class="label">Latitude:</span>
+              <span class="value" id="clickLat">—</span>
+            </div>
+            <div>
+              <span class="label">Longitude:</span>
+              <span class="value" id="clickLng">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-section-title">Heatmap Legend</div>
+          <div class="heatmap-legend">
+            <div class="legend-item">
+              <span class="legend-color high"></span>
+              <span>High crime intensity</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-color medium"></span>
+              <span>Medium crime intensity</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-color low"></span>
+              <span>Low crime intensity</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bootstrap 5 JS (for navbar toggler) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Empty placeholder for modal scripts -->
+
+    <!-- Leaflet JS -->
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+
+    <!-- Leaflet.heat plugin (free, no API key) -->
+    <script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+
+    <script>
+      // ========== FETCH REAL CRIME DATA FROM API ==========
+      // Fetch crime reports from the database via Flask API
+      var crimeData = [];
+
+      fetch('/api/crimes')
+        .then(response => response.json())
+        .then(data => {
+          // Map API data to format expected by heatmap
+          crimeData = data.map(crime => ({
+            lat: parseFloat(crime.latitude),
+            lng: parseFloat(crime.longitude),
+            intensity: crime.severity / 5, // Normalize 1-5 severity to 0.0-1.0 intensity
+            type: crime.crime_type
+          }));
+          initializeMap();
+        })
+        .catch(error => {
+          console.error('Error fetching crime data:', error);
+          // Fallback to sample data if API fails
+          crimeData = [
+            { lat: 23.8103, lng: 90.4125, intensity: 0.9, type: "Theft" },
+            { lat: 23.75, lng: 90.38, intensity: 0.7, type: "Theft" },
+            { lat: 23.78, lng: 90.4, intensity: 0.85, type: "Theft" },
+            { lat: 23.82, lng: 90.43, intensity: 0.6, type: "Theft" },
+            { lat: 23.76, lng: 90.36, intensity: 0.75, type: "Theft" },
+            { lat: 23.79, lng: 90.41, intensity: 0.5, type: "Assault" },
+            { lat: 23.77, lng: 90.39, intensity: 0.45, type: "Assault" },
+            { lat: 23.8, lng: 90.42, intensity: 0.55, type: "Assault" },
+            { lat: 23.74, lng: 90.37, intensity: 0.35, type: "Assault" },
+            { lat: 23.83, lng: 90.44, intensity: 0.25, type: "Assault" },
+            { lat: 23.735, lng: 90.385, intensity: 0.2, type: "Robbery" },
+            { lat: 23.815, lng: 90.405, intensity: 0.65, type: "Robbery" },
+            { lat: 23.765, lng: 90.395, intensity: 0.4, type: "Robbery" },
+            { lat: 23.795, lng: 90.415, intensity: 0.8, type: "Robbery" },
+            { lat: 23.775, lng: 90.365, intensity: 0.3, type: "Robbery" },
+            { lat: 23.805, lng: 90.425, intensity: 0.7, type: "Cyber Crime" },
+            { lat: 23.745, lng: 90.375, intensity: 0.15, type: "Cyber Crime" },
+            { lat: 23.825, lng: 90.435, intensity: 0.5, type: "Cyber Crime" },
+            { lat: 23.755, lng: 90.385, intensity: 0.6, type: "Cyber Crime" },
+            { lat: 23.785, lng: 90.405, intensity: 0.45, type: "Cyber Crime" }
+          ];
+          initializeMap();
+        });
+
+      function initializeMap() {
+
+      // ========== MAP INITIALIZATION ==========
+      // Center and zoom (adjust for your region; here: Bangladesh/Dhaka area)
+      var mapCenter = [23.8103, 90.4125];
+      var defaultZoom = 12;
+
+      // Create map with OpenStreetMap-based dark tiles (no Google API)
+      var map = L.map("crimeHeatMap", {
+        center: mapCenter,
+        zoom: defaultZoom,
+        zoomControl: false
+      });
+
+      // Auto-Center on User Location
+      if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          function (position) {
+            const userLat = position.coords.latitude;
+            const userLng = position.coords.longitude;
+            map.setView([userLat, userLng], 13);
+            
+            // Reverse geocode user location and display on bottom panel
+            fetch(
+              `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(userLat)}&lon=${encodeURIComponent(userLng)}&zoom=18&addressdetails=1`
+            )
+              .then(response => response.json())
+              .then(data => {
+                if (data && data.display_name) {
+                  document.getElementById("kpiCenter").textContent = "Your Loc: " + data.address.city || data.address.town || data.address.village || "Unknown";
+                  document.getElementById("clickLat").textContent = userLat.toFixed(6);
+                  document.getElementById("clickLng").textContent = userLng.toFixed(6);
+                }
+              })
+              .catch(err => console.log(err));
+          },
+          function (error) {
+            console.warn("Geolocation failed or denied. Using default center.", error);
+          }
+        );
+      }
+
+      // Add zoom control to bottom-right
+      L.control.zoom({ position: "bottomright" }).addTo(map);
+
+      // Dark base layer (CartoDB Dark - free, OSM-based)
+      L.tileLayer(
+        "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+        {
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+          subdomains: "abcd",
+          maxZoom: 19
+        }
+      ).addTo(map);
+
+      // ========== HEATMAP LAYER ==========
+      // Gradient: low (0) = green, medium (0.5) = yellow, high (1) = red
+      var heatLayer = L.heatLayer(crimeData.map(point => [point.lat, point.lng, point.intensity]), {
+        minOpacity: 0.4,
+        maxZoom: 17,
+        radius: 35,
+        blur: 25,
+        max: 1,
+        gradient: {
+          0.0: "green",
+          0.5: "yellow",
+          1.0: "red"
+        }
+      }).addTo(map);
+
+      // ========== MAP CLICK: SHOW LATITUDE & LONGITUDE AND MARKER ==========
+      var clickMarker = null;
+      map.on("click", function (e) {
+        var lat = e.latlng.lat;
+        var lng = e.latlng.lng;
+        
+        document.getElementById("clickLat").textContent = lat.toFixed(6);
+        document.getElementById("clickLng").textContent = lng.toFixed(6);
+        
+        if (clickMarker) {
+            map.removeLayer(clickMarker);
+        }
+        
+        clickMarker = L.marker([lat, lng]).addTo(map);
+
+        // Optional: show a small popup on map with reverse geocoded address
+        fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`
+        )
+            .then(response => response.json())
+            .then(data => {
+              const displayName = (data && data.display_name) 
+                ? data.display_name 
+                : `Lat: ${lat.toFixed(5)}, Lng: ${lng.toFixed(5)}`;
+              
+              clickMarker.bindPopup(
+                `<div style="font-size: 0.9rem;">
+                  <strong style="color: var(--neon-cyan);">Crime Hotspot Info</strong><br/>
+                  <span style="color: rgba(255,255,255,0.8);">${displayName}</span>
+                </div>`
+              ).openPopup();
+            })
+            .catch(error => console.log(error));
+      });
+
+      // ========== SIDE PANEL KPIs ==========
+      document.getElementById("kpiPoints").textContent = crimeData.length;
+      document.getElementById("kpiCenter").textContent =
+        mapCenter[0].toFixed(4) + ", " + mapCenter[1].toFixed(4);
+
+      // ========== LOCATION SEARCH LOGIC ==========
+      // Uses Nominatim (OpenStreetMap) API for geocoding - free and no API key required
+      document
+        .getElementById("searchBtn")
+        .addEventListener("click", function () {
+          var query = document.getElementById("locationInput").value.trim();
+          if (!query) return;
+
+          // Fetch geocoding data from Nominatim
+          fetch(
+            "https://nominatim.openstreetmap.org/search?format=json&q=" + encodeURIComponent(query)
+          )
+            .then((response) => response.json())
+            .then((data) => {
+              if (data.length > 0) {
+                var lat = parseFloat(data[0].lat);
+                var lng = parseFloat(data[0].lon);
+                // Center map on searched location and zoom to appropriate level
+                map.setView([lat, lng], 12);
+              } else {
+                alert("Location not found. Try a different city or area name.");
+              }
+            })
+            .catch((error) => {
+              console.error("Geocoding error:", error);
+              alert("Error searching location. Please try again.");
+            });
+        });
+
+      // ========== HEATMAP TOGGLE LOGIC ==========
+      // Toggle heatmap layer visibility based on checkbox state
+      document
+        .getElementById("heatmapToggle")
+        .addEventListener("change", function () {
+          if (this.checked) {
+            // Add heatmap layer back to map
+            map.addLayer(heatLayer);
+          } else {
+            // Remove heatmap layer from map
+            map.removeLayer(heatLayer);
+          }
+        });
+
+      // ========== CRIME TYPE FILTERING LOGIC ==========
+      // Function to update heatmap based on selected filters
+      function updateHeatmap() {
+        // Get selected crime types
+        var selectedTypes = [];
+        if (document.getElementById("theftFilter").checked)
+          selectedTypes.push("Theft");
+        if (document.getElementById("assaultFilter").checked)
+          selectedTypes.push("Assault");
+        if (document.getElementById("robberyFilter").checked)
+          selectedTypes.push("Robbery");
+        if (document.getElementById("cyberFilter").checked)
+          selectedTypes.push("Cyber Crime");
+
+        // Filter data based on selected types
+        var filteredData = crimeData.filter((point) =>
+          selectedTypes.includes(point.type)
+        );
+
+        // Convert filtered data to format expected by Leaflet.heat ([lat, lng, intensity])
+        var heatData = filteredData.map((point) => [
+          point.lat,
+          point.lng,
+          point.intensity
+        ]);
+
+        // Remove existing heatmap layer
+        if (map.hasLayer(heatLayer)) {
+          map.removeLayer(heatLayer);
+        }
+
+        // Create new heatmap layer with filtered data
+        heatLayer = L.heatLayer(heatData, {
+          minOpacity: 0.4,
+          maxZoom: 17,
+          radius: 35,
+          blur: 25,
+          max: 1,
+          gradient: {
+            0.0: "green",
+            0.5: "yellow",
+            1.0: "red"
+          }
+        });
+
+        // Add new heatmap layer if toggle is checked
+        if (document.getElementById("heatmapToggle").checked) {
+          map.addLayer(heatLayer);
+        }
+
+        // Update KPI with filtered data count
+        document.getElementById("kpiPoints").textContent = filteredData.length;
+      }
+
+      // Add event listeners to filter checkboxes
+      document
+        .getElementById("theftFilter")
+        .addEventListener("change", updateHeatmap);
+      document
+        .getElementById("assaultFilter")
+        .addEventListener("change", updateHeatmap);
+      document
+        .getElementById("robberyFilter")
+        .addEventListener("change", updateHeatmap);
+      document
+        .getElementById("cyberFilter")
+        .addEventListener("change", updateHeatmap);
+    }
+    </script>
+  
+    <!-- PWA Service Worker -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+          navigator.serviceWorker.register('/sw.js').then(function(registration) {
+            console.log('ServiceWorker registration successful with scope: ', registration.scope);
+          }, function(err) {
+            console.log('ServiceWorker registration failed: ', err);
+          });
+        });
+      }
+    </script>
+
+  
+  <!-- Public Mobile Bottom Nav -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet"/>
+  <nav class="pub-bottom-nav">
+      <a href="{{ url_for('public_dashboard') }}" class="{% if request.endpoint == 'public_dashboard' %}active{% endif %}">
+          <i class="bi bi-grid-1x2-fill"></i><span>Home</span>
+      </a>
+      <a href="{{ url_for('public_heatmap') }}" class="{% if request.endpoint == 'public_heatmap' %}active{% endif %}">
+          <i class="bi bi-map-fill"></i><span>Map</span>
+      </a>
+      <a href="{{ url_for('report_crime') }}" class="report-btn {% if request.endpoint == 'report_crime' %}active{% endif %}">
+          <i class="bi bi-plus-lg"></i><span>Report</span>
+      </a>
+      <a href="{{ url_for('public_safe_zones') }}" class="{% if request.endpoint == 'public_safe_zones' %}active{% endif %}">
+          <i class="bi bi-shield-fill"></i><span>Safe</span>
+      </a>
+      <a href="{{ url_for('logout') }}">
+          <i class="bi bi-box-arrow-right"></i><span>Logout</span>
+      </a>
+  </nav>
+
+</body>
+</html>

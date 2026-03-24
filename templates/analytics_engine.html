@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics Engine | GCAS Core</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        :root {
+            --bg-color: #050b15;
+            --neon-blue: #00e6ff;
+            --neon-red: #ff3b3b;
+            --glass-bg: rgba(5, 11, 21, 0.65);
+            --glass-border: rgba(0, 230, 255, 0.2);
+            --text-main: #e0faff;
+            --text-dim: #5c7080;
+            --sidebar-width-collapsed: 70px;
+            --sidebar-width-expanded: 220px;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Rajdhani', sans-serif;
+            overflow-x: hidden;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* --- SIDEBAR --- */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: var(--sidebar-width-collapsed);
+            background: var(--glass-bg);
+            backdrop-filter: blur(15px);
+            border-right: 1px solid var(--glass-border);
+            transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 5px 0 30px rgba(0,0,0,0.5);
+        }
+
+        .sidebar:hover {
+            width: var(--sidebar-width-expanded);
+        }
+
+        .sidebar-header {
+            height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 1px solid var(--glass-border);
+            margin-bottom: 20px;
+        }
+
+        .logo-icon {
+            font-size: 1.8rem;
+            color: var(--neon-blue);
+            min-width: 70px;
+            text-align: center;
+        }
+
+        .logo-text {
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: #fff;
+            opacity: 0;
+            white-space: nowrap;
+            transition: opacity 0.2s;
+            transform: translateX(-10px);
+        }
+
+        .sidebar:hover .logo-text {
+            opacity: 1;
+            transform: translateX(0);
+            transition-delay: 0.1s;
+        }
+
+        .nav-links {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 0;
+            margin: 0;
+        }
+
+        .nav-link {
+            display: flex;
+            align-items: center;
+            height: 50px;
+            text-decoration: none;
+            color: var(--text-dim);
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .nav-link:hover {
+            color: var(--neon-blue);
+            background: rgba(0, 230, 255, 0.05);
+        }
+
+        .nav-link.active {
+            color: var(--text-main);
+            background: rgba(0, 230, 255, 0.1);
+            border-right: 3px solid var(--neon-blue);
+        }
+
+        .nav-icon {
+            min-width: 70px;
+            text-align: center;
+            font-size: 1.2rem;
+        }
+
+        .nav-text {
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.2s;
+            transform: translateX(-10px);
+            font-weight: 500;
+        }
+
+        .sidebar:hover .nav-text {
+            opacity: 1;
+            transform: translateX(0);
+            transition-delay: 0.1s;
+        }
+
+        .sidebar-footer {
+            margin-top: auto;
+            border-top: 1px solid var(--glass-border);
+            padding-bottom: 20px;
+            padding-top: 10px;
+        }
+
+        /* --- MAIN CONTENT --- */
+        .main-content {
+            margin-left: var(--sidebar-width-collapsed);
+            padding: 30px;
+            transition: margin-left 0.4s ease;
+        }
+
+        /* Background grid effect */
+        .background-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-image: 
+                linear-gradient(rgba(0, 230, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 230, 255, 0.05) 1px, transparent 1px);
+            background-size: 30px 30px;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .page-title {
+            color: var(--text-main);
+            font-weight: 300;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--glass-border);
+            padding-bottom: 15px;
+            margin-bottom: 30px;
+            display: inline-block;
+        }
+
+        .page-title span {
+            color: var(--neon-blue);
+        }
+
+        /* --- GLASSMORPHISM COMPONENTS --- */
+        .glass-card {
+            background: rgba(5, 11, 21, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            margin-bottom: 24px;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .glass-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 230, 255, 0.15);
+        }
+
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0; 
+            left: 0; 
+            width: 3px; 
+            height: 100%;
+            background: var(--neon-blue);
+            box-shadow: 0 0 10px var(--neon-blue);
+        }
+
+        .kpi-label {
+            color: var(--text-dim);
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        .kpi-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #fff;
+            text-shadow: 0 0 10px rgba(0, 230, 255, 0.5);
+            margin-bottom: 0;
+            line-height: 1.2;
+        }
+
+        .section-title {
+            color: var(--neon-blue);
+            font-size: 1.2rem;
+            letter-spacing: 2px;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            border-bottom: 1px solid rgba(0, 230, 255, 0.1);
+            padding-bottom: 10px;
+        }
+
+        /* --- TABLE STYLES --- */
+        .neon-table {
+            width: 100%;
+            color: var(--text-main);
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 1.1rem;
+        }
+
+        .neon-table th {
+            color: var(--text-dim);
+            font-weight: 500;
+            letter-spacing: 1px;
+            padding: 12px 15px;
+            border-bottom: 1px solid var(--glass-border);
+            text-transform: uppercase;
+        }
+
+        .neon-table td {
+            padding: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .neon-table tbody tr {
+            transition: background 0.3s;
+        }
+
+        .neon-table tbody tr:hover {
+            background: rgba(0, 230, 255, 0.05);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+    </style>
+
+    <!-- PWA Setup -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0d1117">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="/static/icon-192.png">
+
+  
+    <!-- Mobile Responsive Additions -->
+    <style>
+    @media (max-width: 768px) {
+        .sidebar { display: none !important; }
+        .content-overlay, .heatmap-layout, .analytics-layout, .reports-layout, .forecast-layout, .safe-zones-layout { 
+            padding-bottom: 90px !important; margin-left: 0 !important; width: 100% !important; flex-direction: column !important; height: auto !important; position: static !important;
+        }
+        .main-content { margin-left: 0 !important; width: 100% !important; padding-bottom: 90px !important; position: static !important; }
+        .glass-panel, .analytics-card, .chart-container, .table-container, .grid-container, .metrics-grid { 
+            grid-template-columns: 1fr !important; 
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        #heatmap, #world-map, #map, #crimeMap, #crimeHeatMap, .heatmap-map-container, .forecast-map-container, .safe-zones-map-container, #forecastMap, #safeZonesMap { height: 400px !important; min-height: 400px !important; width: 100% !important; }
+        .heatmap-side-panel, .forecast-side-panel, .safe-zones-side-panel { width: 100% !important; }
+        input, select, textarea, button { font-size: 16px !important; }
+        body { overflow-y: auto !important; height: auto !important; }
+    }
+
+    .gov-bottom-nav { display: none; }
+    @media (max-width: 768px) {
+        .gov-bottom-nav {
+            display: flex; position: fixed; bottom: 0; left: 0; right: 0; height: 76px;
+            background: rgba(5,11,21,0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(0,230,255,0.2); z-index: 9999;
+            justify-content: space-around; align-items: center; padding: 0 10px 10px;
+        }
+        .gov-bottom-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: rgba(255,255,255,0.5); text-decoration: none; font-size: 10px; transition: 0.3s; width: 20%; }
+        .gov-bottom-nav a.active { color: #00e6ff; text-shadow: 0 0 10px rgba(0,230,255,0.5); }
+        .gov-bottom-nav i { font-size: 20px; }
+    }
+    </style>
+
+</head>
+<body>
+
+    <div class="background-grid"></div>
+
+    <!-- Sidebar -->
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-icon"><i class="fas fa-shield-alt"></i></div>
+            <span class="logo-text">GCAS CORE</span>
+        </div>
+
+        <ul class="nav-links">
+            <li class="nav-item">
+                <a href="{{ url_for('gov_portal') if url_for else '/' }}" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-chart-line"></i></div>
+                    <span class="nav-text">Dashboard</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('gov_heatmap') if url_for else '/heatmap' }}" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-map-marked-alt"></i></div>
+                    <span class="nav-text">Heatmap</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('gov_forecast') if url_for else '#' }}" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-satellite-dish"></i></div>
+                    <span class="nav-text">Forecast</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('gov_reports') if url_for else '/reports' }}" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-file-contract"></i></div>
+                    <span class="nav-text">Crime Reports</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('gov_analytics') if url_for else '/analytics_engine' }}" class="nav-link active">
+                    <div class="nav-icon"><i class="fas fa-brain"></i></div>
+                    <span class="nav-text">Analytics Engine</span>
+                </a>
+            </li>
+        </ul>
+
+        <ul class="nav-links sidebar-footer">
+            <li class="nav-item">
+                <a href="#" class="nav-link">
+                    <div class="nav-icon"><i class="fas fa-cog"></i></div>
+                    <span class="nav-text">Settings</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="/logout" class="nav-link" style="color: var(--neon-red);">
+                    <div class="nav-icon"><i class="fas fa-power-off"></i></div>
+                    <span class="nav-text">System Logout</span>
+                </a>
+            </li>
+        </ul>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="container-fluid">
+            
+            <h2 class="page-title">Advanced <span>Analytics Engine</span></h2>
+
+            <!-- TOP KPI SECTION -->
+            <div class="row mb-4">
+                <div class="col-xl-3 col-md-6 mb-3 mb-xl-0">
+                    <div class="glass-card h-100 mb-0">
+                        <div class="kpi-label">Total Verified Crimes</div>
+                        <div class="kpi-value">{{ total_verified | default(1284) }}</div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6 mb-3 mb-xl-0">
+                    <div class="glass-card h-100 mb-0" style="--neon-blue: #00e6ff;">
+                        <div class="kpi-label">Pending Reports</div>
+                        <div class="kpi-value">{{ pending_reports | default(42) }}</div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6 mb-3 mb-xl-0">
+                    <div class="glass-card h-100 mb-0" style="--neon-blue: #00e6ff;">
+                        <div class="kpi-label">Highest Crime Type Count</div>
+                        <div class="kpi-value">{{ highest_crime_count | default(340) }}</div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6 mb-3 mb-xl-0">
+                    <div class="glass-card h-100 mb-0" style="--neon-blue: #00e6ff;">
+                        <div class="kpi-label">Current Month Crimes</div>
+                        <div class="kpi-value">{{ current_month_crimes | default(89) }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CHART SECTION -->
+            <div class="row mb-4">
+                <div class="col-lg-6 mb-3 mb-lg-0">
+                    <div class="glass-card h-100 mb-0">
+                        <h3 class="section-title"><i class="fas fa-chart-pie me-2"></i> Crime Type Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="crimeTypeChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="glass-card h-100 mb-0">
+                        <h3 class="section-title"><i class="fas fa-chart-line me-2"></i> Monthly Crime Trend</h3>
+                        <div class="chart-container">
+                            <canvas id="monthlyTrendChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BOTTOM SECTION -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="glass-card mb-0">
+                        <h3 class="section-title"><i class="fas fa-map-marker-alt me-2"></i> Most Affected Areas</h3>
+                        <div class="table-responsive">
+                            <table class="neon-table">
+                                <thead>
+                                    <tr>
+                                        <th>Area</th>
+                                        <th>Crime Count</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% if affected_areas %}
+                                        {% for area in affected_areas %}
+                                            <tr>
+                                                <td style="color: var(--neon-blue); font-weight: 500;">{{ area.name | default(area[0]) }}</td>
+                                                <td>{{ area.count | default(area[1]) }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    {% else %}
+                                        <tr>
+                                            <td style="color: var(--neon-blue); font-weight: 500;">Sector 4, Central District</td>
+                                            <td>142</td>
+                                        </tr>
+                                        <tr>
+                                            <td style="color: var(--neon-blue); font-weight: 500;">North Industrial Zone</td>
+                                            <td>98</td>
+                                        </tr>
+                                        <tr>
+                                            <td style="color: var(--neon-blue); font-weight: 500;">East Residential Area</td>
+                                            <td>75</td>
+                                        </tr>
+                                        <tr>
+                                            <td style="color: var(--neon-blue); font-weight: 500;">Connaught Place</td>
+                                            <td>64</td>
+                                        </tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Chart Data injected from Flask -->
+    <script id="analyticsData" type="application/json">
+        {
+            "crimeTypes": {% if crime_types %}{{ crime_types | tojson }}{% else %}["Assault", "Robbery", "Burglary", "Vandalism", "Theft", "Cybercrime"]{% endif %},
+            "crimeCounts": {% if crime_counts %}{{ crime_counts | tojson }}{% else %}[145, 85, 120, 45, 110, 60]{% endif %},
+            "monthlyLabels": {% if monthly_labels %}{{ monthly_labels | tojson }}{% else %}["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul"]{% endif %},
+            "monthlyCounts": {% if monthly_counts %}{{ monthly_counts | tojson }}{% else %}[120, 135, 110, 160, 140, 175, 190]{% endif %}
+        }
+    </script>
+
+    <!-- Chart Init Scripts -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            // Setup Chart Defaults for Dark Theme
+            Chart.defaults.color = '#5c7080';
+            Chart.defaults.font.family = "'Rajdhani', sans-serif";
+
+            // Safely parse Data from Flask (Jinja Variables) via JSON
+            const dataElement = document.getElementById('analyticsData');
+            const chartData = JSON.parse(dataElement.textContent);
+            
+            const crimeTypes = chartData.crimeTypes;
+            const crimeCounts = chartData.crimeCounts;
+            const monthlyLabels = chartData.monthlyLabels;
+            const monthlyCounts = chartData.monthlyCounts;
+
+            // Common Colors
+            const neonBlue = '#00e6ff';
+            const bgColors = [
+                '#00e6ff', // neon blue
+                '#ff3b3b', // neon red
+                '#ff9d00', // neon orange
+                '#00ff9d', // neon green
+                '#ae00ff', // neon purple
+                '#fcd34d'  // amber
+            ];
+
+            // 1. Crime Type Distribution (Pie Chart)
+            const ctxPie = document.getElementById('crimeTypeChart').getContext('2d');
+            new Chart(ctxPie, {
+                type: 'pie', // specifically requested Pie Chart
+                data: {
+                    labels: crimeTypes,
+                    datasets: [{
+                        data: crimeCounts,
+                        backgroundColor: bgColors.slice(0, crimeTypes.length),
+                        borderWidth: 1,
+                        borderColor: 'rgba(5, 11, 21, 1)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                color: '#e0faff',
+                                padding: 20,
+                                font: {
+                                    size: 14,
+                                    family: "'Rajdhani', sans-serif"
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 2. Monthly Crime Trend (Line Chart)
+            const ctxLine = document.getElementById('monthlyTrendChart').getContext('2d');
+            new Chart(ctxLine, {
+                type: 'line',
+                data: {
+                    labels: monthlyLabels,
+                    datasets: [{
+                        label: 'Crime Reports',
+                        data: monthlyCounts,
+                        borderColor: neonBlue,
+                        backgroundColor: 'rgba(0, 230, 255, 0.1)',
+                        borderWidth: 2,
+                        pointBackgroundColor: neonBlue,
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: neonBlue,
+                        pointRadius: 4,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(0, 230, 255, 0.1)',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#5c7080'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                color: '#5c7080'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+
+    <!-- PWA Service Worker -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+          navigator.serviceWorker.register('/sw.js').then(function(registration) {
+            console.log('ServiceWorker registration successful with scope: ', registration.scope);
+          }, function(err) {
+            console.log('ServiceWorker registration failed: ', err);
+          });
+        });
+      }
+    </script>
+
+  
+  <!-- Government Mobile Bottom Nav -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <nav class="gov-bottom-nav">
+      <a href="{{ url_for('gov_portal') }}" class="{% if request.endpoint == 'gov_portal' %}active{% endif %}">
+          <i class="fa-solid fa-desktop"></i><span>Dashboard</span>
+      </a>
+      <a href="{{ url_for('gov_heatmap') }}" class="{% if request.endpoint == 'gov_heatmap' %}active{% endif %}">
+          <i class="fa-solid fa-map"></i><span>Heatmap</span>
+      </a>
+      <a href="{{ url_for('gov_reports') }}" class="{% if request.endpoint == 'gov_reports' %}active{% endif %}">
+          <i class="fa-solid fa-folder-open"></i><span>Reports</span>
+      </a>
+      <a href="{{ url_for('gov_forecast') }}" class="{% if request.endpoint == 'gov_forecast' %}active{% endif %}">
+          <i class="fa-solid fa-chart-line"></i><span>Forecast</span>
+      </a>
+      <a href="{{ url_for('gov_analytics') }}" class="{% if request.endpoint == 'gov_analytics' %}active{% endif %}">
+          <i class="fa-solid fa-chart-pie"></i><span>Analytics</span>
+      </a>
+  </nav>
+
+</body>
+</html>
